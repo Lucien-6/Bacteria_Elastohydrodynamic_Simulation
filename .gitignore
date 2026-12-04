@@ -9,11 +9,10 @@ batch_sweep/batch_repeat_summary_*.txt
 batch_sweep/batch_config_snapshot_*.json
 
 # ==============================================================================
-# Local development, manuscript drafts, publication-only sweeps & legacy archives
+# Local development, manuscript drafts & legacy archives
 # ==============================================================================
 manuscript/
 test/
-paper_cases/
 _legacy/
 
 # ==============================================================================

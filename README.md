@@ -2,12 +2,12 @@
 
 English | [中文](README.zh-CN.md)
 
-> **Program title:** BacEHD (see [`cpc/PROGRAM_SUMMARY.md`](cpc/PROGRAM_SUMMARY.md) and [`CITATION.cff`](CITATION.cff))  
+> **Program title:** BacEHD (see [`validation/PROGRAM_SUMMARY.md`](validation/PROGRAM_SUMMARY.md) and [`CITATION.cff`](CITATION.cff))  
 > **Authors:** Shangping Lu (Lucien, [lucien-6@qq.com](mailto:lucien-6@qq.com)), Kun Zhao ([kzhao@uestc.edu.cn](mailto:kzhao@uestc.edu.cn))  
 > **Repository:** [GitHub](https://github.com/Lucien-6/Bacteria_Elastohydrodynamic_Simulation)  
 > **Created:** 2026-02-06  
-> **Updated:** 2026-11-25  
-> **Version:** 10.2.2  
+> **Updated:** 2026-12-04  
+> **Version:** 10.3.0  
 > **Runtime:** Base MATLAB R2022a+ (no Statistics Toolbox, MEX, or Python required for simulations; optional Python plotting scripts in `post_processing/`).
 
 This project simulates the low-Reynolds-number dynamics of a rigid cell body coupled to one or more flexible pili or flagella: settling under gravity, swimming driven by a motor torque or by active moments, motion in a background flow, and Brownian motion. The body is represented by regularized Stokeslets on a surface point cloud, while each pilus is represented as an inextensible Kirchhoff elastic rod coupled to the surrounding Stokes flow through regularized Stokeslet segments.
@@ -21,7 +21,8 @@ This project simulates the low-Reynolds-number dynamics of a rigid cell body cou
 - Optional body-only Brownian dynamics: the 6-DOF body covariance uses the full coupled body-pili effective mobility with dimensionless SPD repair and an isolated reproducible random stream; each interval's increment is realised as a constant thermal generalised force acting through the coupled ODE (implicit Ito drift, no root kink). Pili internal elastic modes receive no thermal noise of their own unless the next option is on.
 - Optional thermal fluctuations of the pili (9.0.0+, hardened in 10.0.0, `brownian.pili_thermal`): the slow bending modes of the pili receive thermal forces sampled jointly with the body from the coupled mobility and realised with the constrained probe's centreline force density and balancing axial torque density (`brown_pili_tau`), so these modes reach equipartition with negligible twist leakage. Supports time-scale cutoff (`brownian.pili_tau_cut_s`), near-degenerate pair protection (`brownian.pili_protect_pairs`), and optional per-pilus RNG streams (`brownian.pili_rng_seeds`). Twist and higher bending modes stay deterministic. For passive, naturally straight pili with clamped roots. See [`docs/theory.md`](docs/theory.md) §10.4.
 - Body-frame Block Schur hydrodynamic precomputation (`build_body_precomp`, `build_pili_mobility_blocks`) and fast frozen-hydrodynamics 3-colour Jacobian (`ode_coupled_jacobian`, paired with `LaggedJacobian`) for large speedups on multi-pilus and Brownian runs (10.0.0).
-- Automated CPC reviewer verification suite ([`cpc/run_cpc_tests.m`](cpc/run_cpc_tests.m), [`cpc/PROGRAM_SUMMARY.md`](cpc/PROGRAM_SUMMARY.md)), external slender-body / cantilever checks ([`validation/`](validation/)), and performance/parallel/GPU scaling benchmarks ([`validation/cpc_performance_benchmark.m`](validation/cpc_performance_benchmark.m), [`validation/cpc_parallel_and_flowfield_benchmark.m`](validation/cpc_parallel_and_flowfield_benchmark.m)).
+- Automated reviewer verification suite ([`validation/run_cpc_tests.m`](validation/run_cpc_tests.m), [`validation/PROGRAM_SUMMARY.md`](validation/PROGRAM_SUMMARY.md)), slender-body / cantilever / elastica / whirling literature benchmarks, reference kernels ([`validation/reference/`](validation/reference/)), and performance/parallel/GPU scaling benchmarks ([`validation/cpc_performance_benchmark.m`](validation/cpc_performance_benchmark.m), [`validation/cpc_parallel_and_flowfield_benchmark.m`](validation/cpc_parallel_and_flowfield_benchmark.m)).
+- One-command reproduction of every figure, table and movie of the CPC paper ([`reproduce_paper.m`](reproduce_paper.m), publication case suite in [`validation/paper/`](validation/paper/), 10.3.0).
 - Optional background flow: off, uniform, or finite-thickness shear.
 - Free-torsion root coupling and constant motor torque for motor-driven flagella.
 - Biflagellate *Chlamydomonas* 3-D swimmer: measured-gait dual-k 1ω+2ω in-plane drive combined with 17° chiral beat-plane tilt and zero-twist proximal 1ω+2ω out-of-plane bending, reproducing 1–2 Hz spin and left-handed superhelical trajectories. See [`chlamydomonas/README.md`](chlamydomonas/README.md) and [`chlamydomonas/cases/run_3d_helix_2s.m`](chlamydomonas/cases/run_3d_helix_2s.m).
@@ -37,6 +38,7 @@ This project simulates the low-Reynolds-number dynamics of a rigid cell body cou
 <project_root>/
 ├── main_coupled_simulation.m    # Interactive inline/JSON entry script
 ├── run_simulation.m             # Unified simulation engine (Windows & Linux HPC)
+├── reproduce_paper.m            # Regenerates every figure, table and movie of the CPC paper
 ├── src/                         # Species-agnostic solver modules
 │   ├── config/                  #   JSON loader/saver, parameter validator, initialiser
 │   ├── geometry/                #   Capsule/custom body & equal-chord pili builders + S2 cache
@@ -48,8 +50,8 @@ This project simulates the low-Reynolds-number dynamics of a rigid cell body cou
 ├── configs/                     # Example & species JSON configurations
 ├── geometry/                    # Example, E. coli & Chlamydomonas point-cloud CSVs + generators
 ├── chlamydomonas/               # Pluggable 3-D Chlamydomonas inverse/forward swimmer module
-├── cpc/                         # CPC Program Summary & 18+2 automated reviewer test suite
-├── validation/                  # External SBT/cantilever checks & operator/parfor/GPU benchmarks
+├── validation/                  # Reviewer suite, literature benchmarks, timings, thermal ensembles
+│   └── paper/                   #   Publication case suite and production drivers of the paper
 ├── batch_sweep/                 # Multi-worker parfor & Linux HPC ensemble/sweep drivers
 ├── post_processing/             # Offline flow-field/animation redraw, MSD/MSAD & optional plot_*.py
 ├── docs/                        # Theory & numerical model documentation (EN & zh-CN)
@@ -60,7 +62,7 @@ This project simulates the low-Reynolds-number dynamics of a rigid cell body cou
 
 - MATLAB R2022a or later (not compatible with GNU Octave); developed and tested with R2026a on Windows 11 and R2023a on Linux HPC. Earlier releases are not supported because runs write `config.json` with `jsonencode(..., 'PrettyPrint', true)` (R2021a) and the default flow-field figure uses `clim` (R2022a). Flow-field colour scaling uses pure base-MATLAB percentile interpolation (no Statistics and Machine Learning Toolbox dependency).
 - PNG and PDF figures are exported with `exportgraphics`; optional interactive HTML figure export requires MATLAB R2026a or later.
-- Capsule body-surface generation uses Anton Semechko's MIT-licensed **S2 Sampling Toolbox**, which is **bundled in this repository** under `MATLAB Add-On/Suite of functions to perform uniform sampling of a sphere/` (added to the path automatically by `cpc/run_cpc_tests.m` and validation scripts).
+- Capsule body-surface generation uses Anton Semechko's MIT-licensed **S2 Sampling Toolbox**, which is **bundled in this repository** under `MATLAB Add-On/Suite of functions to perform uniform sampling of a sphere/` (added to the path automatically by `validation/run_cpc_tests.m` and the other validation scripts).
 - Core MATLAB simulations require no Python, Conda, or pip environment; optional publication re-plotting scripts (`post_processing/plot_*.py`) use standard Python plotting packages listed in [`requirements.txt`](requirements.txt).
 - **Parallel Computing Toolbox** (and an optional CUDA GPU) are optional: used automatically for parallel batch sweeps (`batch_sweep/`) and accelerated multi-frame flow-field animations (`use_gpu = 'auto'`, `use_parallel = 'auto'`), with seamless serial CPU fallback when unavailable.
 
@@ -71,12 +73,22 @@ Before running a new case, confirm that the project root is the current MATLAB f
 ### Reviewer Verification & Benchmarks (CPC Test Run)
 
 ```matlab
-addpath('cpc'); addpath('validation');
+addpath('validation');
 run_cpc_tests('SkipExternal', true)      % 18 built-in checks (~22.5 s)
-run_cpc_tests                            % 18 built-in + 2 external checks (~1-2 min)
+run_cpc_tests                            % 18 built-in + 4 literature benchmarks (~6 min)
 cpc_performance_benchmark                % Block Schur & 3-colour Jacobian speedup (~17 s)
 cpc_parallel_and_flowfield_benchmark     % parfor strong scaling & GPU flow-field benchmark
 ```
+
+### Reproducing the Paper
+
+```matlab
+reproduce_paper('DryRun', true)          % plan, outputs present, requirements
+reproduce_paper('Stages', 'reviewer')    % tests, external, performance, reciprocity (~7 min)
+reproduce_paper                          % every stage; resumable, repeat the call after an interruption
+```
+
+The stages, their drivers, run times and data requirements (Parallel Computing Toolbox, Python for the figures, and the Dryad gait archive for the *Chlamydomonas* figures) are listed in [`validation/README.md`](validation/README.md#reproducing-the-paper).
 
 ### Option A: Inline Parameters
 
@@ -140,6 +152,7 @@ drivers exclude that partial trajectory from steady-state statistics.
 | --- | --- |
 | [`main_coupled_simulation.m`](main_coupled_simulation.m) | Main script and inline configuration entry point. |
 | [`run_simulation.m`](run_simulation.m) | Simulation engine, integration loop, exports, and logging. |
+| [`reproduce_paper.m`](reproduce_paper.m) | Master entry that regenerates the figures, tables and movies of the CPC paper (10.3.0). |
 | [`src/config/load_sim_config.m`](src/config/load_sim_config.m) | JSON configuration loader. |
 | [`src/config/save_sim_config.m`](src/config/save_sim_config.m) | JSON configuration snapshot writer. |
 | [`src/config/validate_simulation_params.m`](src/config/validate_simulation_params.m) | Pre-run parameter validation. |
@@ -182,4 +195,4 @@ drivers exclude that partial trajectory from steady-state statistics.
 ## License
 
 MIT License. See [`LICENSE`](LICENSE).
-Copyright (c) 2026 Lucien.
+Copyright (c) 2026 Shangping Lu (Lucien).

@@ -18,17 +18,24 @@ function summary = cpc_helix_propulsive_matrix(varargin)
 %    comparison.  One body-attached repeat at the middle pitch only reports
 %    the shift and is not part of the pass line.
 %
-%    Geometry, in units of the helical radius R: baseline L/R = 20 and
-%    lambda/R = 6.5 match the benchmark helical geometry of Rodenborn et al.
-%    (2013), Fig. 7, with representative slender cross-section a/R = 1/16
-%    evaluated consistently across RSS, Johnson SBT, and Gray-Hancock RFT.
-%    Additional pitches lambda/R = 3 and 12 and extended length L/R = 40
-%    bracket the pitch and aspect-ratio parameter space.
+%    Geometry, in units of the helical radius R.  Rodenborn et al., Proc.
+%    Natl. Acad. Sci. U.S.A. 110, E338 (2013), Fig. 2 is a pitch sweep at
+%    a/R = 1/16 and L/R = 20.  Fig. 5 of that paper is a filament-radius
+%    sweep at lambda/R = 6 and L/R = 20.  Fig. 7 is a raw force record, not
+%    the geometry benchmark.  The middle sample lambda/R = 6.5 lies in the
+%    Fig. 2 pitch range; it is not the Fig. 5 pitch.  The same a/R is used
+%    for RSS, Johnson SBT, and Gray-Hancock RFT.  Additional pitches
+%    lambda/R = 3, 4.5, 9 and 12 and extended length L/R = 40 bracket the
+%    pitch and aspect-ratio range.  lambda/R = 4.5 sits where Gray-Hancock
+%    resistive-force theory bends away from slender-body theory; lambda/R
+%    = 9 fills the gap up to 12.  Rodenborn et al. conclude that
+%    resistive-force theory fails for lambda < 6R and/or L > 3 lambda.
 %
 %    Segment density starts at 16 and 32 nodes per turn.  A coefficient
 %    that still moves by more than 2 percent is repeated at 64 per turn.
-%    beta = sqrt(2) is the reported radius.  beta = 1 and beta = sqrt(e)
-%    are stored only for the middle pitch.
+%    beta = sqrt(2) is the reported radius.  beta = 1, 1.2, 1.5 and
+%    sqrt(e) are stored only for the middle pitch, so Fig. 3e has five
+%    abscissae.
 %
 %  Syntax:
 %    summary = cpc_helix_propulsive_matrix()
@@ -49,6 +56,7 @@ root = fileparts(fileparts(mfilename('fullpath')));
 addpath(root);
 addpath(genpath(fullfile(root, 'src')));
 addpath(fileparts(mfilename('fullpath')));
+addpath(fullfile(root, 'validation', 'reference'));
 
 if isempty(ip.Results.OutDir)
     outdir = fullfile(root, 'output', 'cpc_checks');
@@ -78,8 +86,9 @@ rows = vertcat(parts{:});
 
 mid = geom(strcmp({geom.name}, 'pitch_mid'));
 n_mid = prod_segs(strcmp({geom.name}, 'pitch_mid'));
-rows = [rows; coefficient_row(mid, n_mid, 1, false, false, NaN)];
-rows = [rows; coefficient_row(mid, n_mid, sqrt(exp(1)), false, false, NaN)];
+for b = [1, 1.2, 1.5, sqrt(exp(1))]
+    rows = [rows; coefficient_row(mid, n_mid, b, false, false, NaN)]; %#ok<AGROW>
+end
 rows = [rows; coefficient_row(mid, n_mid, sqrt(2), true, false, NaN)];
 
 naked = rows(rows.with_body == 0 & abs(rows.beta - sqrt(2)) < 1e-12 & rows.is_production, :);
@@ -93,10 +102,10 @@ end
 
 function geom = local_geometries()
 geom = struct( ...
-    'name', {'pitch_short', 'pitch_mid', 'pitch_long', 'length_long'}, ...
-    'lambda_over_R', {3, 6.5, 12, 6.5}, ...
-    'L_over_R', {20, 20, 20, 40}, ...
-    'a_over_R', {1/16, 1/16, 1/16, 1/16});
+    'name', {'pitch_short', 'pitch_4p5', 'pitch_mid', 'pitch_9', 'pitch_long', 'length_long'}, ...
+    'lambda_over_R', {3, 4.5, 6.5, 9, 12, 6.5}, ...
+    'L_over_R', {20, 20, 20, 20, 20, 40}, ...
+    'a_over_R', {1/16, 1/16, 1/16, 1/16, 1/16, 1/16});
 end
 
 

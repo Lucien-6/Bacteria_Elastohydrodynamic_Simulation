@@ -27,7 +27,7 @@
 %    d3N - [(N_k+1) x 3] Third nodal director
 %
 %  References:
-%    [1] Walker et al. (2020), Physical Review E.
+%    [1] Walker et al. (2020), Phys. Rev. Fluids 5, 123103.
 %
 %  Author:  Lucien (lucien-6@qq.com)
 %  Created: 2026-04-14

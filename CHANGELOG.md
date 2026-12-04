@@ -14,6 +14,114 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [10.3.0] — 2026-12-04
+
+Every figure, table and movie of the CPC manuscript can now be regenerated
+from the repository: the validation, case-suite and plotting code of the
+manuscript moves under version control and a master entry runs all drivers.
+The solver code is unchanged (`src/` edits are comments only), so simulation
+results are identical to 10.2.2.
+
+### Added
+
+- **Master reproduction entry** (`reproduce_paper.m`): runs the stages
+  `tests`, `external`, `performance`, `reciprocity`, `suite`, `thermal`,
+  `cyano`, `ecoli`, `parallel`, `chlamy`, `plotdata`, `figures` and `movies`
+  in dependency order, with `DryRun` (plan, outputs present, Parallel
+  Computing Toolbox / GPU / Python / Dryad checks), `Stages`, `Workers`,
+  `Force`, `SkipFDT` and a run log in `output/reproduce_paper_<stamp>.log`.
+  Long stages are resumable. Supplementary Table S2 maps every paper item to
+  its driver and run time.
+- **Publication case suite** (`validation/paper/`): `paper_params`,
+  `paper_cases_define`, `paper_run_stages`, `paper_run`, `paper_run_job`,
+  `paper_make_cfg`, `paper_metrics`, `paper_collect`, `paper_static_checks`,
+  `paper_est_minutes`, `paper_prepare_geometry` and `paper_check_sphere_N`,
+  previously kept in the untracked local folder `paper_cases/`.
+- **Production drivers of the application figures** (`validation/paper/`):
+  `paper_run_compare_thermal` (Tier-2 four-pilus run, formerly a script in
+  `output/`), `paper_cyano_thermal_comparison` (Fig. 11d data and the Tier-1
+  10 s run), `paper_run_ecoli` (Fig. 12 run), `paper_chlamy_inverse`
+  (Fig. S6 inverse table), `paper_chlamy_oop` (Fig. S7 out-of-plane screen),
+  `paper_export_app_plotdata` (plot record of Figs. 12, 13, S7) and
+  `paper_fdt_linear` (linear coupled FDT reference of Fig. S5, called by
+  `paper_collect`). They formalise one-off commands of the 10.2.2 analysis;
+  regenerating the existing outputs with them gives identical CSV files and
+  identical numerical MAT content.
+- **Stages `tier3_fdt` and `extras`** (`paper_run_stages`): `tier3_fdt` runs
+  the thermalised-filament FDT ensembles `VAL-ein-th-*`; `extras` holds the
+  defined diagnostics that the paper does not use (`VAL-bg-uniform-*`,
+  `FIG-*`, `VAL-ein-pili*`), so that `tier1_det` and `tier2` contain exactly
+  the cases of the paper. `paper_run` gains the option `Exclude`.
+- **`paper_prepare_case`**: completed production runs are reused; a run that
+  has to be recomputed has its old folder renamed to
+  `<case>-superseded-<stamp>` instead of being written to a timestamped
+  sibling that downstream scripts do not read.
+- **Two further literature benchmarks** (`validation/cpc_elastica_uniform_flow.m`,
+  `validation/cpc_whirling_instability.m`): large-deflection elastica of a
+  clamped filament in uniform Stokes flow, and 3-D twirling-to-whirling
+  buckling with overwhirling (Wolgemuth, Powers and Goldstein 2000).
+  `run_cpc_external_checks` now runs four external cases.
+- **Mixed-regularisation reciprocity audit** (`validation/cpc_reciprocity_audit.m`):
+  reciprocity, dissipation and body–filament cross-block symmetrisation for
+  the four cell models of the paper (Supplementary Table S1).
+- **Pilus-thermal acceptance ensembles** (`validation/thermal/`): the `pba_*`
+  Monte Carlo ensembles and the linear coupled model behind Figs. 8 and S5,
+  previously not under version control.
+- **Planar *Chlamydomonas* sweeps** (`chlamydomonas/cases/run_planar_phase_sweep.m`,
+  `run_planar_amp_sweep.m`, `chlamydomonas/plotting/plot_planar_phase_speed.py`,
+  `plot_planar_amp_speed.py`): phase-difference and amplitude-ratio sweeps of
+  the coplanar measured-gait breaststroke; the zero-phase case is the planar
+  forward simulation of Fig. 13b.
+- **Shared figure style** (`post_processing/cpc_style.py`): print-size
+  layout, fonts, colour-blind-safe palette and layout audit; the three paper
+  plot scripts are rewritten on top of it.
+
+### Fixed
+
+- **Thermalised-filament diffusion prediction** (`paper_run_job`): the linear
+  model `pba_linear_model` is taken from `validation/thermal/` instead of the
+  local folder `test/`, which no longer exists.
+- **No Statistics and Machine Learning Toolbox in the suite**
+  (`paper_make_cfg`): the body spacing of the `eps/h` sweep uses the same
+  base-MATLAB nearest-neighbour distance as `init_coupled_params` instead of
+  `pdist` / `squareform`.
+
+### Changed
+
+- **`cpc/` merged into `validation/`**: `run_cpc_tests.m` and
+  `PROGRAM_SUMMARY.md` move to `validation/`, and the RSS, Johnson
+  slender-body and Gray–Hancock reference loads move to `validation/reference/`.
+- **Wider external benchmark sweeps**: the helix benchmark adds pitches
+  λ/R = 4.5 and 9 and regularisation ratios β = ε/a = 1.2 and 1.5; the cantilever
+  benchmark runs L = 2, 3, 4.5, 6 and 9 μm and checks every length ratio
+  against the reference times.
+- **Thermal ensembles read the case list from `validation/paper/`**
+  (`validation/thermal/pb_setup.m`, `pba_ensemble.m`).
+- **`paper_run_stages` collects without drawing**: the MATLAB preview figures
+  (`paper_figures`) are retired; the paper figures come from
+  `post_processing/plot_nature_figures.py`, `plot_cpc_external_checks.py` and
+  `plot_cpc_paper_figures.py`.
+- **`CITATION.cff`** cites the Zenodo concept DOI 10.5281/zenodo.21722633,
+  which resolves to the latest archived version.
+- **`requirements.txt`** lists `h5py`, used by `plot_cpc_paper_figures.py`.
+- **Documentation**: `validation/README.md` (reproduction stages, drivers,
+  run times, data requirements), `README*.md`, `validation/PROGRAM_SUMMARY.md`.
+- **Literature references in code comments and configurations**: Walker et
+  al. (2020) is cited as Phys. Rev. Fluids 5, 123103; the motor torque–speed
+  values cite Sowa and Berry (2008) and Xing et al. (2006)
+  (`solve_motor_self_consistent`, `config_ecoli_single_flagellum.json`); the
+  flagellar stiffness cites Darnton and Berg (2007). `LICENSE` names the
+  copyright holder in full.
+
+### Removed
+
+- The untracked local folder `paper_cases/` and its `.gitignore` entry. Not
+  migrated: `paper_figures` (MATLAB previews), `paper_probe_cost` (cost-model
+  calibration), `paper_export_case_list` with `CASE_LIST.md` /
+  `case_list.csv`, `paper_launch.ps1` and the Chinese suite notes.
+
+---
+
 ## [10.2.2] — 2026-11-25
 
 Restore the rigid-body Block Schur fast path after v10.2.0's `decomposition`

@@ -5,7 +5,8 @@ function summary = run_cpc_tests(varargin)
 %    Runs the short tests that travel with the program.  Sphere, mobility,
 %    capsule, uniform flow and filament sedimentation are single linear
 %    solves.  The motor check integrates 0.05 s and fits the signed rotor
-%    speed.  The helix and cantilever checks call the drivers in validation/.
+%    speed.  The helix and cantilever checks call the drivers in this folder.
+%    Reference kernels live in validation/reference/.
 %    No Brownian ensemble is repeated here.
 %
 %    Tests
@@ -21,6 +22,8 @@ function summary = run_cpc_tests(varargin)
 %      chlamy_3d_dry_run  custom spheroid + measured-gait 3-D Chlamydomonas dry-run check
 %      helix              rigid-helix thrust, torque and drag against Johnson theory
 %      cantilever         body-fixed bending time against the local cantilever formula
+%      elastica           nonlinear large-deflection elastica in uniform Stokes flow (Kurzthaler 2023)
+%      whirling           3-D twirling-to-whirling buckling & overwhirling (Wolgemuth 2000; Maxian 2022)
 %
 %  Syntax:
 %    summary = run_cpc_tests
@@ -35,6 +38,7 @@ function summary = run_cpc_tests(varargin)
 %  Created: 2026-11-17
 %  Updated: 2026-11-24 — added v10.0.0 Block Schur, pilus thermal operator,
 %                        end-to-end pipeline, and Chlamydomonas 3-D dry-run checks.
+%  Updated: 2026-12-03 — added nonlinear elastica uniform-flow and 3-D whirling external checks.
 
 ip = inputParser;
 addParameter(ip, 'SkipExternal', false, @(x) islogical(x) || isnumeric(x));
@@ -66,6 +70,8 @@ rows{end + 1} = test_chlamy_3d_dry_run();
 if ~ip.Results.SkipExternal
     rows{end + 1} = test_external('helix', @() cpc_helix_propulsive_matrix('OutDir', outdir));
     rows{end + 1} = test_external('cantilever', @() cpc_cantilever_relaxation('OutDir', outdir));
+    rows{end + 1} = test_external('elastica', @() cpc_elastica_uniform_flow('OutDir', outdir));
+    rows{end + 1} = test_external('whirling', @() cpc_whirling_instability('OutDir', outdir));
 end
 
 report = vertcat(rows{:});
@@ -87,7 +93,8 @@ cd(root);
 addpath(root);
 addpath(genpath(fullfile(root, 'src')));
 addpath(fullfile(root, 'validation'));
-addpath(fullfile(root, 'cpc'));
+addpath(fullfile(root, 'validation', 'reference'));
+addpath(fullfile(root, 'validation', 'thermal'));
 addpath(fullfile(root, 'chlamydomonas'));
 addpath(fullfile(root, 'chlamydomonas', 'core'));
 addpath(fullfile(root, 'MATLAB Add-On', ...

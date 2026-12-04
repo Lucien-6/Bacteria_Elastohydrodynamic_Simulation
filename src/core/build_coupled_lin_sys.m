@@ -57,7 +57,7 @@ function [lin_sys, geom, hydro] = build_coupled_lin_sys(Z, params, export_mode)
 %              ode_coupled_rhs).
 %
 %  References:
-%    [1] Walker et al. (2020), Physical Review E.
+%    [1] Walker et al. (2020), Phys. Rev. Fluids 5, 123103.
 %    [2] Cortez et al. (2005), Phys. Fluids 17, 031504.
 %    [3] Cortez (2018), J. Comput. Phys. 375, 783-796.
 %

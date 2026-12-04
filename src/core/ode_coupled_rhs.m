@@ -56,7 +56,7 @@ function [dZ, flow_hydro] = ode_coupled_rhs(t, Z, params)
 %    dZ - [(7 + 3*sum(N_segments)) x 1] Time derivative of state vector
 %
 %  References:
-%    [1] Walker et al. (2020), Physical Review E.
+%    [1] Walker et al. (2020), Phys. Rev. Fluids 5, 123103.
 %
 %  Author:  Lucien (lucien-6@qq.com)
 %  Created: 2026-02-06

@@ -60,7 +60,7 @@ function [M_weighted, M_twist, M_rotlet, D_twist] = build_global_resistance(X_al
 %  References:
 %    [1] Cortez et al. (2005), Phys. Fluids 17, 031504.
 %    [2] Cortez (2018), J. Comput. Phys. 375, 783-796.
-%    [3] Walker et al. (2020), Physical Review E.
+%    [3] Walker et al. (2020), Phys. Rev. Fluids 5, 123103.
 %
 %  Author:  Lucien (lucien-6@qq.com)
 %  Created: 2026-02-06

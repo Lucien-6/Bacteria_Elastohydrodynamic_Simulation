@@ -42,7 +42,7 @@
                 "active_moment": { "type": "off" },
                 "root_coupling": "free_torsion",
                 "motor_torque": {
-                    "_comment": "Stall torque ~1300 pN nm, zero-load speed ~300 Hz (Berg 2003; Chen & Berg 2000); linear torque-speed curve.",
+                    "_comment": "Straight-line idealisation, not the measured plateau-and-knee curve. Stall torque 1300 pN nm is the early tethered-cell estimate 1300+/-50 pN nm compiled by Sowa & Berry, Q. Rev. Biophys. 41:103-132 (2008). Zero-torque speed 300 Hz is the 23 C value stated by Xing et al., Proc. Natl. Acad. Sci. U.S.A. 103:1260-1265 (2006).",
                     "type": "constant",
                     "torque_pN_nm": 1300,
                     "max_omega_Hz": 300
@@ -53,7 +53,7 @@
 
     "_comment_material": [
         "Filament radius 10 nm (20 nm diameter).  E is chosen so that the bending",
-        "stiffness EI = E*pi*r^4/4 = 3.5e-24 N m^2 (3.5 pN um^2; Darnton & Berg 2007).",
+        "stiffness EI = E*pi*r^4/4 = 3.5e-24 N m^2 (3.5 pN um^2), the Salmonella filament value of Darnton & Berg, Biophys. J. 92:2230-2236 (2007), used here as the E. coli model value.",
         "sigma_p = 0.2 gives GJ = EI/(1+sigma) ~ 2.9e-24 N m^2, within the measured range."
     ],
     "material": {

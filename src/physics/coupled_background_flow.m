@@ -40,7 +40,7 @@ function u_bg = coupled_background_flow(X_all, geom, params)
 %             u_bg(3*N_total+1 : end) - twist rates (dot(d3, Omega) per segment)
 %
 %  References:
-%    [1] Walker et al. (2020), Physical Review E.
+%    [1] Walker et al. (2020), Phys. Rev. Fluids 5, 123103.
 %    [2] 3D-Flexible-Filaments/background_flow.m (single-filament version)
 %
 %  See also: background_flow_velocity

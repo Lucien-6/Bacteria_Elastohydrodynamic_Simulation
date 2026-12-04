@@ -30,7 +30,7 @@ function [B_global, twist_seg_lengths, B_blocks] = build_force_balance(geom, par
 %                        (weights of the net axial couple)
 %
 %  References:
-%    [1] Walker et al. (2020), Physical Review E.
+%    [1] Walker et al. (2020), Phys. Rev. Fluids 5, 123103.
 %    [2] Cortez (2018), J. Comput. Phys. 375, 783-796.
 %
 %  Author:  Lucien (lucien-6@qq.com)

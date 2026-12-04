@@ -1,135 +1,80 @@
-"""CPC validation figures for the external helix and cantilever checks.
+"""CPC external verification & performance benchmark figures (1:1 Elsevier CPC style).
 
-The pitch panels compare the RSS propulsive coefficients with Johnson
-slender-body theory and with Gray-Hancock resistive-force theory.  The
-cantilever panels compare the body-fixed bending time with the local
-cantilever formula.  Print size follows Elsevier artwork widths.
+Produces five publication-ready vector figures using the shared ``cpc_style``:
+  1. fig_helix_propulsion       (W170, Main Fig. 4)
+  2. fig_elastica_uniform_flow  (W170, Main Fig. 5)
+  3. fig_whirling_instability   (W170, Main Fig. 6)
+  4. fig_performance_benchmark  (W140, Main Fig. 9)
+  5. fig_cantilever_relaxation  (W140, SI Fig. S4)
+
+All plots read directly from verified CSV outputs under ``output/cpc_checks``.
 
 Author: Lucien (lucien-6@qq.com)
 Created: 2026-11-15
+Updated: 2026-12-03
 """
 
 from __future__ import annotations
 
-import os
-import string
 import sys
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.colors import LinearSegmentedColormap, Normalize
 from matplotlib.lines import Line2D
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cpc_style import (  # noqa: E402
+    BAND,
+    BLACK,
+    BLUE,
+    CHARCOAL,
+    GREEN,
+    GREY,
+    LIGHT_GREY,
+    MM,
+    NAVY,
+    ORANGE,
+    PURPLE,
+    REF,
+    SKY,
+    VERMILION,
+    W140,
+    W170,
+    add_panel_labels,
+    apply_cpc_style,
+    marker_style,
+    polish_ax,
+    save_cpc_figure,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "output" / "cpc_checks"
-FIG = DATA / "figures"
-
-MM = 1.0 / 25.4
-W90 = 90.0 * MM
-W140 = 140.0 * MM
-W190 = 190.0 * MM
-
-BLUE = "#0072B2"
-ORANGE = "#E69F00"
-VERMILION = "#D55E00"
-GREY = "#7A7A7A"
-
-
-def apply_style() -> None:
-    plt.rcParams.update({
-        "figure.figsize": (3.5, 2.625),
-        "figure.dpi": 150,
-        "figure.constrained_layout.use": True,
-        "font.family": "Arial",
-        "font.sans-serif": ["Arial", "Helvetica", "DejaVu Sans"],
-        "font.size": 7,
-        "axes.labelsize": 8,
-        "axes.titlesize": 8,
-        "xtick.labelsize": 7,
-        "ytick.labelsize": 7,
-        "legend.fontsize": 7,
-        "lines.linewidth": 1.0,
-        "lines.markersize": 4,
-        "axes.linewidth": 0.6,
-        "xtick.direction": "in",
-        "ytick.direction": "in",
-        "xtick.top": True,
-        "ytick.right": True,
-        "xtick.major.size": 2.4,
-        "ytick.major.size": 2.4,
-        "xtick.major.width": 0.5,
-        "ytick.major.width": 0.5,
-        "xtick.minor.width": 0.4,
-        "ytick.minor.width": 0.4,
-        "axes.spines.top": True,
-        "axes.spines.right": True,
-        "axes.grid": False,
-        "axes.unicode_minus": False,
-        "pdf.fonttype": 42,
-        "ps.fonttype": 42,
-        "svg.fonttype": "none",
-        "mathtext.fontset": "custom",
-        "mathtext.rm": "Arial",
-        "mathtext.it": "Arial:italic",
-        "mathtext.bf": "Arial:bold",
-        "savefig.dpi": 600,
-    })
-
-
-def add_panel_labels(
-    fig: plt.Figure,
-    axes=None,
-    fontsize: float = 8,
-    x_offset_pt: float = -18.0,
-    y_offset_pt: float = 2.0,
-) -> None:
-    """Place aligned (a), (b), ... labels anchored to each panel's top-left (Elsevier CPC)."""
-    if axes is None:
-        axes = [ax for ax in fig.axes if ax.get_subplotspec() is not None]
-    for ax, letter in zip(axes, string.ascii_lowercase):
-        ax.annotate(
-            f"({letter})",
-            xy=(0.0, 1.0),
-            xycoords="axes fraction",
-            xytext=(x_offset_pt, y_offset_pt),
-            textcoords="offset points",
-            fontsize=fontsize,
-            fontweight="bold",
-            ha="right",
-            va="bottom",
-            color="black",
-            annotation_clip=False,
-        )
-
-
-def polish(ax: plt.Axes) -> None:
-    ax.tick_params(direction="in", top=True, right=True, length=2.4, width=0.5)
-    ax.margins(x=0.06, y=0.08)
+FIG_OUT = DATA / "figures"
+MS_FIG = ROOT / "manuscript" / "figures"
 
 
 def production_pitch(table: pd.DataFrame) -> pd.DataFrame:
-    rows = table[
+    return table[
         (table["is_production"] == 1)
         & (table["with_body"] == 0)
         & np.isclose(table["beta"], np.sqrt(2))
-        & table["name"].isin(["pitch_short", "pitch_mid", "pitch_long"])
+        & np.isclose(table["L_over_R"], 20)
     ].sort_values("lambda_over_R")
-    return rows
 
 
 def production_all(table: pd.DataFrame) -> pd.DataFrame:
-    rows = table[
+    return table[
         (table["is_production"] == 1)
         & (table["with_body"] == 0)
         & np.isclose(table["beta"], np.sqrt(2))
-    ].copy()
-    order = ["pitch_short", "pitch_mid", "pitch_long", "length_long"]
-    rows["order"] = rows["name"].map({name: i for i, name in enumerate(order)})
-    return rows.sort_values("order")
+    ].sort_values(["L_over_R", "lambda_over_R"])
 
 
 def fig_helix(table: pd.DataFrame) -> plt.Figure:
+    """Main Fig. 4 — Rigid-helix propulsive matrix vs Johnson SBT & RFT (170 mm)."""
     pitch = production_pitch(table)
     x = pitch["lambda_over_R"].to_numpy()
     series = (
@@ -137,9 +82,9 @@ def fig_helix(table: pd.DataFrame) -> plt.Figure:
         ("T", r"$T\,/\,(\mu\omega R^{3})$"),
         ("D", r"$D\,/\,(\mu U R)$"),
     )
-    apply_style()
-    fig = plt.figure(figsize=(W190, 118 * MM), layout="constrained")
-    grid = fig.add_gridspec(2, 3, height_ratios=(1.15, 1.0))
+    apply_cpc_style()
+    fig = plt.figure(figsize=(W170, 102 * MM), layout="constrained")
+    grid = fig.add_gridspec(2, 3, height_ratios=(1.12, 1.0))
     axes = [fig.add_subplot(grid[0, i]) for i in range(3)]
     ax_err = fig.add_subplot(grid[1, 0:2])
     ax_beta = fig.add_subplot(grid[1, 2])
@@ -148,127 +93,150 @@ def fig_helix(table: pd.DataFrame) -> plt.Figure:
         y_sbt = np.abs(pitch[f"{key}_johnson"])
         y_rft = np.abs(pitch[f"{key}_rft"])
         y_rss = np.abs(pitch[f"{key}_rss"])
-        ax.plot(x, y_rft, color=VERMILION, lw=0.8, ls=":", marker="^", ms=3.6, zorder=2)
         ax.plot(
-            x, y_sbt, color=ORANGE, lw=0.9, ls="--", marker="s", ms=4.6,
-            mfc="none", mew=0.8, zorder=3,
+            x, y_rft, color=VERMILION, lw=0.95, ls=":", zorder=2,
+            **marker_style(VERMILION, "^", size=4.0),
         )
-        ax.plot(x, y_rss, color=BLUE, lw=0.9, marker="o", ms=3.4, zorder=4)
-        ax.set_xlabel(r"pitch $\lambda/R$")
+        ax.plot(
+            x, y_sbt, color=ORANGE, lw=1.05, ls="--", zorder=3,
+            **marker_style(ORANGE, "s", size=4.6, hollow=True),
+        )
+        ax.plot(
+            x, y_rss, color=BLUE, lw=1.15, zorder=4,
+            **marker_style(BLUE, "o", size=4.0),
+        )
+        ax.set_xlabel(r"Pitch $\lambda/R$")
         ax.set_ylabel(ylabel)
-        ax.set_xticks([3, 6.5, 12])
-        ax.set_xticklabels(["3", "6.5", "12"])
-        polish(ax)
+        ax.set_xticks(x)
+        ax.set_xticklabels([f"{val:g}" for val in x])
+        polish_ax(ax)
 
     cases = production_all(table)
     xpos = np.arange(len(cases))
     err_handles = []
-    for key, marker, label in (
-        ("F", "o", "thrust"),
-        ("T", "s", "torque"),
-        ("D", "^", "drag"),
+    ax_err.axhspan(-0.05, 0.05, color=BAND, alpha=0.85, zorder=0)
+    ax_err.axhline(0.0, color=REF, lw=0.65, zorder=1)
+    ax_err.axhline(0.05, color=GREY, lw=0.55, ls="--", zorder=1)
+    ax_err.axhline(-0.05, color=GREY, lw=0.55, ls="--", zorder=1)
+    for key, mk, ls, col, label in (
+        ("F", "o", "-", BLUE, "Thrust"),
+        ("T", "s", "--", NAVY, "Torque"),
+        ("D", "^", ":", GREEN, "Drag"),
     ):
         rel = (cases[f"{key}_rss"] - cases[f"{key}_johnson"]) / np.abs(cases[f"{key}_johnson"])
-        ax_err.plot(xpos, rel, color=BLUE, marker=marker, ms=4.0, lw=0.8, label=label)
-        err_handles.append(Line2D(
-            [0], [0], color=BLUE, marker=marker, ms=4.0, lw=0.8, label=label,
-        ))
-    ax_err.axhline(0.0, color=GREY, lw=0.5, zorder=0)
-    ax_err.axhline(0.05, color=GREY, lw=0.5, ls="--", zorder=0)
-    ax_err.axhline(-0.05, color=GREY, lw=0.5, ls="--", zorder=0)
+        ax_err.plot(
+            xpos, rel, color=col, lw=1.0, ls=ls, zorder=3,
+            **marker_style(col, mk, size=4.2),
+        )
+        err_handles.append(
+            Line2D([0], [0], color=col, lw=1.0, ls=ls, label=label, **marker_style(col, mk, size=4.2))
+        )
     ax_err.set_xticks(xpos)
-    ax_err.set_xticklabels(["3\n20", "6.5\n20", "12\n20", "6.5\n40"])
+    ax_err.set_xticklabels([
+        f"{lam:g}\n{length:g}"
+        for lam, length in zip(cases["lambda_over_R"], cases["L_over_R"])
+    ])
     ax_err.set_xlabel(r"$\lambda/R$ ($L/R$ below each tick)")
     ax_err.set_ylabel(r"$(c_{\mathrm{RSS}}-c_{\mathrm{SBT}})\,/\,|c_{\mathrm{SBT}}|$")
-    ax_err.set_ylim(-0.055, 0.105)
+    ax_err.set_ylim(-0.062, 0.088)
     ax_err.legend(
-        handles=err_handles, loc="upper center", ncol=3, frameon=False,
-        borderaxespad=0.1, handlelength=1.6, columnspacing=0.8,
+        handles=err_handles, loc="upper center", ncol=3,
+        handlelength=1.7, columnspacing=1.1,
     )
-    polish(ax_err)
+    polish_ax(ax_err)
 
-    beta_rows = table[
-        (table["name"] == "pitch_mid")
-        & (table["with_body"] == 0)
-        & (table["segs_per_turn"] == 32)
-    ].sort_values("beta")
-    ax_beta.axhline(abs(float(beta_rows["T_johnson"].iloc[0])), color=ORANGE, lw=0.9, ls="--")
+    mid_rows = table[(table["name"] == "pitch_mid") & (table["with_body"] == 0)]
+    n_prod = int(mid_rows.loc[mid_rows["is_production"] == 1, "segs_per_turn"].iloc[0])
+    beta_rows = mid_rows[mid_rows["segs_per_turn"] == n_prod].sort_values("beta")
+    ax_beta.axhline(abs(float(beta_rows["T_johnson"].iloc[0])), color=ORANGE, lw=1.05, ls="--", zorder=1)
     ax_beta.plot(
         beta_rows["beta"], np.abs(beta_rows["T_rss"]),
-        color=BLUE, marker="o", ms=4.0, lw=0.8,
+        color=BLUE, lw=1.15, zorder=3,
+        **marker_style(BLUE, "o", size=4.3),
     )
-    ax_beta.set_xlabel(r"radius factor $\beta$")
+    beta_labels = []
+    for val in beta_rows["beta"].to_numpy():
+        if np.isclose(val, 1.0):
+            beta_labels.append("1")
+        elif np.isclose(val, 1.2):
+            beta_labels.append("1.2")
+        elif np.isclose(val, np.sqrt(2)):
+            beta_labels.append(r"$\sqrt{2}$")
+        elif np.isclose(val, 1.5):
+            beta_labels.append("")
+        elif np.isclose(val, np.sqrt(np.e)):
+            beta_labels.append(r"$\sqrt{e}$")
+        else:
+            beta_labels.append(f"{val:g}")
+    ax_beta.set_xlabel(r"Radius factor $\beta$")
     ax_beta.set_ylabel(r"$T\,/\,(\mu\omega R^{3})$")
-    ax_beta.set_xticks([1.0, 1.41, 1.65])
-    ax_beta.set_xticklabels(["1", r"$\sqrt{2}$", r"$\sqrt{e}$"])
-    polish(ax_beta)
+    ax_beta.set_xticks(beta_rows["beta"].to_numpy())
+    ax_beta.set_xticklabels(beta_labels)
+    polish_ax(ax_beta)
 
     handles = [
-        Line2D([0], [0], color=BLUE, marker="o", lw=0.9, ms=3.4, label="RSS"),
-        Line2D(
-            [0], [0], color=ORANGE, marker="s", mfc="none", mew=0.8,
-            lw=0.9, ls="--", ms=4.6, label="Johnson SBT",
-        ),
-        Line2D(
-            [0], [0], color=VERMILION, marker="^", lw=0.8, ls=":",
-            ms=3.6, label="Gray–Hancock RFT",
-        ),
+        Line2D([0], [0], color=BLUE, lw=1.15, label="BacEHD RSS", **marker_style(BLUE, "o", size=4.0)),
+        Line2D([0], [0], color=ORANGE, lw=1.05, ls="--", label="Johnson SBT", **marker_style(ORANGE, "s", size=4.6, hollow=True)),
+        Line2D([0], [0], color=VERMILION, lw=0.95, ls=":", label="Gray–Hancock RFT", **marker_style(VERMILION, "^", size=4.0)),
     ]
-    fig.legend(
-        handles=handles, loc="outside upper center", ncol=3,
-        borderaxespad=0.0, handlelength=2.4,
+    axes[2].legend(
+        handles=handles, loc="upper right", fontsize=6.4,
+        handlelength=1.8, borderaxespad=0.35,
     )
-    add_panel_labels(fig, axes=axes + [ax_err, ax_beta], fontsize=8)
+    add_panel_labels(fig, axes=axes + [ax_err, ax_beta], dx_pt=-12.0, dy_pt=3.0)
     return fig
 
 
 def fig_cantilever(table: pd.DataFrame) -> plt.Figure:
-    apply_style()
+    """SI Fig. S4 — Linear clamped cantilever relaxation (140 mm)."""
+    apply_cpc_style()
     fig, axes = plt.subplots(1, 2, figsize=(W140, 62 * MM), layout="constrained")
-    fine = table[table["seg_per_um"] == 20]
+    table = table.sort_values(["length_um", "seg_per_um"]).reset_index(drop=True)
     base = table[table["seg_per_um"] == 10].sort_values("length_um")
 
-    for column, color, marker, label in (
-        ("tau_ref_s", ORANGE, "s", "cantilever formula"),
-        ("tau_fixed_s", BLUE, "o", "body fixed"),
-        ("tau_free_s", VERMILION, "^", "body free"),
+    for col_name, color, mk, ls, hollow, label in (
+        ("tau_ref_s", ORANGE, "s", "--", True, "Cantilever formula"),
+        ("tau_fixed_s", BLUE, "o", "-", False, "Body fixed"),
+        ("tau_free_s", VERMILION, "^", "-.", False, "Body free"),
     ):
         axes[0].plot(
-            base["length_um"], base[column], color=color, marker=marker,
-            ms=4.0, lw=0.9, label=label,
+            base["length_um"], base[col_name],
+            color=color, lw=1.1, ls=ls, label=label,
+            **marker_style(color, mk, size=4.4, hollow=hollow),
         )
-    axes[0].plot(
-        fine["length_um"], fine["tau_fixed_s"], color=BLUE, marker="o",
-        ms=4.2, mfc="none", lw=0, label="body fixed, 20 µm$^{-1}$",
-    )
     axes[0].set_yscale("log")
-    axes[0].set_xlabel(r"filament length $L$ (µm)")
-    axes[0].set_ylabel(r"relaxation time $\tau$ (s)")
-    axes[0].set_xticks([3, 6])
-    axes[0].legend(loc="upper left", borderaxespad=0.15, handlelength=1.8)
-    polish(axes[0])
+    axes[0].set_xlabel(r"Filament length $L$ (µm)")
+    axes[0].set_ylabel(r"Relaxation time $\tau$ (s)")
+    axes[0].set_xticks(base["length_um"].to_numpy())
+    axes[0].legend(loc="upper left")
+    polish_ax(axes[0], log_clean=True)
 
-    labels = ["3 µm\n10 µm$^{-1}$", "3 µm\n20 µm$^{-1}$", "6 µm\n10 µm$^{-1}$"]
+    labels = [
+        f"{length:g} µm\n{int(seg)} µm$^{{-1}}$"
+        for length, seg in zip(table["length_um"], table["seg_per_um"])
+    ]
     xpos = np.arange(len(table))
-    axes[1].axhspan(0.90, 1.10, color="#E6E6E6", zorder=0)
-    axes[1].axhline(1.0, color=GREY, lw=0.6, zorder=1)
-    axes[1].plot(xpos, table["ratio"], color=BLUE, marker="o", ms=4.2, lw=0)
+    axes[1].axhspan(0.90, 1.10, color=BAND, alpha=0.9, zorder=0)
+    axes[1].axhline(1.0, color=GREY, lw=0.7, ls="--", zorder=1)
+    axes[1].plot(xpos, table["ratio"], color=BLUE, lw=0, zorder=3, **marker_style(BLUE, "o", size=4.8))
     axes[1].set_xticks(xpos)
-    axes[1].set_xticklabels(labels)
+    axes[1].set_xticklabels(labels, fontsize=6.4)
     axes[1].set_ylabel(r"$\tau_{\mathrm{fixed}}\,/\,\tau_{\mathrm{ref}}$")
-    axes[1].set_ylim(0.82, 1.18)
-    polish(axes[1])
+    axes[1].set_ylim(0.84, 1.16)
+    polish_ax(axes[1])
 
-    add_panel_labels(fig, fontsize=8)
+    add_panel_labels(fig, axes=axes, dx_pt=-10.0, dy_pt=3.0)
     return fig
 
 
 def fig_performance(ops: pd.DataFrame, e2e: pd.DataFrame) -> plt.Figure:
-    """Two-panel Elsevier CPC performance benchmark figure (140 mm)."""
-    apply_style()
-    fig, axes = plt.subplots(1, 2, figsize=(W140, 62 * MM), layout="constrained")
+    """Main Fig. 9 — Operator & end-to-end integration speedups (140 mm)."""
+    apply_cpc_style()
+    fig, axes = plt.subplots(
+        1, 2, figsize=(W140, 62 * MM), layout="constrained",
+        gridspec_kw={"width_ratios": (1.25, 1.0)},
+    )
 
-    # (a) Per-call RHS & Jacobian speedup across (N_body, M_pili)
     ax0 = axes[0]
     xpos = np.arange(len(ops))
     w = 0.36
@@ -277,103 +245,403 @@ def fig_performance(ops: pd.DataFrame, e2e: pd.DataFrame) -> plt.Figure:
     ]
     b1 = ax0.bar(
         xpos - w / 2, ops["rhs_speedup"], width=w,
-        color=BLUE, label="RHS (Block Schur)",
+        color=BLUE, edgecolor=CHARCOAL, linewidth=0.4, label="RHS (Block Schur)",
     )
     b2 = ax0.bar(
         xpos + w / 2, ops["jac_speedup"], width=w,
-        color=ORANGE, label="Jacobian (3-colour)",
+        color=ORANGE, edgecolor=CHARCOAL, linewidth=0.4, label="Jacobian (3-colour)",
     )
     ax0.axhline(1.0, color=GREY, lw=0.6, ls="--", zorder=0)
     ax0.set_yscale("log")
     ax0.set_xticks(xpos)
     ax0.set_xticklabels(short_labels, fontsize=6.5)
     ax0.set_ylabel("Speedup vs legacy dense + FD")
-    ax0.set_ylim(0.8, max(float(ops["jac_speedup"].max()) * 2.5, 100.0))
-    ax0.legend(loc="upper left", borderaxespad=0.15, handlelength=1.4)
-    for bar in list(b1) + list(b2):
+    ax0.set_ylim(0.8, max(float(ops["jac_speedup"].max()) * 2.8, 120.0))
+    ax0.legend(loc="upper left", handlelength=1.2)
+    for bar_i, bar in enumerate(list(b1) + list(b2)):
         h = bar.get_height()
+        dx_pt = -1.8 if bar_i < len(b1) else 1.8
         ax0.annotate(
             f"{h:.0f}x" if h >= 10 else f"{h:.1f}x",
             xy=(bar.get_x() + bar.get_width() / 2, h),
-            xytext=(0, 2),
+            xytext=(dx_pt, 2.5),
             textcoords="offset points",
             ha="center",
             va="bottom",
-            fontsize=5.8,
+            fontsize=6.2,
+            color=CHARCOAL,
         )
-    polish(ax0)
+    polish_ax(ax0, log_clean=True)
 
-    # (b) End-to-end integration wall time
     ax1 = axes[1]
     xe = np.arange(len(e2e))
-    w_e = 0.32
-    off_e = 0.20
+    w_e = 0.33
+    off_e = 0.19
     e_labels = ["Det. settling\n(1 pilus, 0.5 s)", "Brownian\n(1 pilus, 0.2 s)"]
     if len(e2e) != 2:
         e_labels = [str(x) for x in e2e["case_id"]]
-    ax1.bar(xe - off_e, e2e["wall_legacy_s"], width=w_e, color=GREY, label="Legacy (dense + FD)")
-    ax1.bar(xe + off_e, e2e["wall_v10_s"], width=w_e, color=BLUE, label="BacEHD v10.2.2")
+    ax1.bar(
+        xe - off_e, e2e["wall_legacy_s"], width=w_e,
+        color=REF, edgecolor=CHARCOAL, linewidth=0.4, label="Legacy (dense + FD)",
+    )
+    ax1.bar(
+        xe + off_e, e2e["wall_v10_s"], width=w_e,
+        color=BLUE, edgecolor=CHARCOAL, linewidth=0.4, label="BacEHD v10.3.0",
+    )
     ax1.set_xticks(xe)
-    ax1.set_xticklabels(e_labels, fontsize=6.5)
-    ax1.set_xlim(-0.55, len(e2e) - 0.35)
+    ax1.set_xticklabels(e_labels, fontsize=6.6)
+    ax1.set_xlim(-0.52, len(e2e) - 0.38)
     ax1.set_ylabel("Wall-clock time (s)")
-    ax1.set_ylim(0, float(e2e["wall_legacy_s"].max()) * 1.25)
-    ax1.legend(loc="upper left", borderaxespad=0.15, handlelength=1.4)
+    ax1.set_ylim(0, float(e2e["wall_legacy_s"].max()) * 1.28)
+    ax1.legend(loc="upper left", handlelength=1.2)
     for idx, (_, row) in enumerate(e2e.iterrows()):
         ax1.annotate(
-            f"{row.speedup:.1f}x\nerr {row.end_pos_rel_diff:.1e}",
+            f"{row.speedup:.1f}x\ndiff {row.end_pos_rel_diff:.1e}",
             xy=(idx + off_e, row.wall_v10_s),
             xytext=(3, 3),
             textcoords="offset points",
             ha="center",
             va="bottom",
-            fontsize=5.8,
+            fontsize=6.2,
+            color=CHARCOAL,
         )
-    polish(ax1)
+    polish_ax(ax1)
 
-    add_panel_labels(fig, fontsize=8)
+    add_panel_labels(fig, axes=axes, dx_pt=-10.0, dy_pt=3.0)
     return fig
 
 
-def save(fig: plt.Figure, path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path.with_suffix(".pdf"))
-    fig.savefig(path.with_suffix(".png"), dpi=600)
-    fig.savefig(path.with_suffix(".svg"))
+def fig_elastica_uniform_flow(
+    sweep: pd.DataFrame,
+    conv: pd.DataFrame,
+    shapes: pd.DataFrame,
+) -> plt.Figure:
+    """Main Fig. 5 — Nonlinear large-deflection elastica in uniform Stokes flow (170 mm)."""
+    apply_cpc_style()
+    fig, axes = plt.subplots(
+        1, 3, figsize=(W170, 62 * MM), layout="constrained",
+        gridspec_kw={"width_ratios": (1.06, 1.0, 1.0)},
+    )
+
+    # (a) Steady deformed profiles across compliance eta = 0.5 .. 300
+    ax0 = axes[0]
+    eta_vals = [0.5, 5.0, 20.0, 100.0, 300.0]
+    shades = ["#8CB8D6", "#4D94C4", BLUE, "#005282", NAVY]
+    for eta_v, col in zip(eta_vals, shades):
+        sub = shapes[
+            (shapes["config"] == "micro_anchor")
+            & np.isclose(shapes["eta_cyl"], eta_v)
+        ].sort_values("s")
+        if sub.empty:
+            continue
+        ax0.plot(sub["x_rss"], sub["y_rss"], color=col, lw=1.25, zorder=3)
+        ax0.plot(sub["x_bvp"], sub["y_bvp"], color=ORANGE, lw=0.85, ls="--", zorder=4)
+
+    for eta_c in (50.0, 200.0):
+        sub_c = shapes[
+            (shapes["config"] == "capsule_body")
+            & np.isclose(shapes["eta_cyl"], eta_c)
+        ].sort_values("s")
+        if not sub_c.empty:
+            ax0.plot(sub_c["x_rss"], sub_c["y_rss"], color=VERMILION, lw=0.95, ls=":", zorder=5)
+
+    tip_ann = {
+        0.5: (0.07, 1.01, "left"),
+        5.0: (0.50, 0.84, "left"),
+        20.0: (0.81, 0.53, "left"),
+        100.0: (0.93, 0.31, "center"),
+        300.0: (0.93, 0.01, "center"),
+    }
+    for eta_v, (tx, ty, ha) in tip_ann.items():
+        ax0.text(tx, ty, rf"$\eta={eta_v:g}$", fontsize=6.4, ha=ha, va="bottom", color=CHARCOAL)
+
+    ax0.annotate(
+        "", xy=(0.44, 0.96), xytext=(0.20, 0.96),
+        arrowprops=dict(arrowstyle="-|>", color=GREY, lw=0.9, mutation_scale=7),
+    )
+    ax0.text(0.32, 0.99, r"$\mathbf{u}_\infty$", fontsize=7.0, ha="center", va="bottom", color=GREY)
+    ax0.plot(0.0, 0.0, **marker_style(BLACK, "o", size=4.6), zorder=6)
+    ax0.set_aspect("equal", adjustable="box")
+    ax0.set_xlim(-0.07, 1.15)
+    ax0.set_ylim(-0.06, 1.16)
+    ax0.set_xticks([0.0, 0.25, 0.50, 0.75, 1.00])
+    ax0.set_yticks([0.0, 0.25, 0.50, 0.75, 1.00])
+    ax0.set_xlabel(r"$x / L$")
+    ax0.set_ylabel(r"$y / L$")
+    leg0 = [
+        Line2D([0], [0], color=BLUE, lw=1.25, label="BacEHD RSS"),
+        Line2D([0], [0], color=ORANGE, lw=0.90, ls="--", label="Local SBT (BVP)"),
+        Line2D([0], [0], color=VERMILION, lw=1.00, ls=":", label="Capsule body"),
+    ]
+    ax0.legend(handles=leg0, loc="upper right", fontsize=6.2, handlelength=1.45, borderaxespad=0.25)
+    polish_ax(ax0, x_margin=0.0, y_margin=0.0)
+
+    # (b) Boundary-layer scaling vs compliance eta
+    ax1 = axes[1]
+    eta = sweep["eta_cyl"].to_numpy()
+    ax1.loglog(eta, sweep["bvp_y_tip"], color=BLUE, lw=0.8, ls="--", alpha=0.8)
+    ax1.loglog(
+        eta, sweep["y_tip"], color=BLUE, lw=1.1, label=r"$y_{\mathrm{tip}}/L$",
+        **marker_style(BLUE, "o", size=4.0),
+    )
+    ax1.loglog(eta, sweep["bvp_one_minus_x_tip"], color=GREEN, lw=0.8, ls="--", alpha=0.8)
+    ax1.loglog(
+        eta, sweep["one_minus_x_tip"], color=GREEN, lw=1.1, label=r"$1-x_{\mathrm{tip}}/L$",
+        **marker_style(GREEN, "^", size=4.2),
+    )
+    ax1.loglog(eta, sweep["bvp_kappa0_L"], color=VERMILION, lw=0.8, ls="--", alpha=0.8)
+    ax1.loglog(
+        eta, sweep["kappa0_L"], color=VERMILION, lw=1.1, label=r"$\kappa(0)L$",
+        **marker_style(VERMILION, "s", size=3.8),
+    )
+
+    eta_hi = np.geomspace(42.0, 350.0, 40)
+    ax1.loglog(eta_hi, 2.0 * eta_hi ** (-0.5), color=CHARCOAL, lw=0.85, ls=":")
+    ax1.loglog(eta_hi, np.sqrt(2.0) * eta_hi ** 0.5, color=CHARCOAL, lw=0.85, ls=":")
+    ax1.text(100, 0.30, r"$\propto \eta^{-1/2}$", fontsize=6.5, color=CHARCOAL, ha="left")
+    ax1.text(36, 20.5, r"$\propto \eta^{+1/2}$", fontsize=6.5, color=CHARCOAL, ha="left")
+    ax1.set_xlabel(r"Compliance $\eta$")
+    ax1.set_ylabel("Geometric response")
+    ax1.set_xlim(0.14, 480.0)
+    ax1.set_ylim(0.032, 48.0)
+    ax1.legend(loc="upper left", fontsize=6.4, handlelength=1.4)
+    polish_ax(ax1, log_clean=True)
+
+    # (c) Spatial convergence at strongly nonlinear eta = 20
+    ax2 = axes[2]
+    ds = conv["ds"].to_numpy()
+    err_tip = conv["err_tip_L"].to_numpy()
+    err_k0 = conv["rel_err_kappa0"].to_numpy()
+    p_tip = float(np.polyfit(np.log(ds), np.log(err_tip), 1)[0])
+    p_k0 = float(np.polyfit(np.log(ds), np.log(err_k0), 1)[0])
+
+    ax2.loglog(
+        ds, err_tip, color=BLUE, lw=1.15,
+        label=rf"Tip $\|\Delta\mathbf{{x}}\|/L$ ($p={p_tip:.2f}$)",
+        **marker_style(BLUE, "o", size=4.4),
+    )
+    ax2.loglog(
+        ds, err_k0, color=VERMILION, lw=1.15,
+        label=rf"Root $\kappa(0)$ ($p={p_k0:.2f}$)",
+        **marker_style(VERMILION, "s", size=4.2),
+    )
+
+    ds_ref = np.array([0.012, 0.10])
+    ax2.loglog(ds_ref, 0.28 * ds_ref, color=GREY, lw=0.85, ls="--", label=r"$O(\Delta s)$ ref.")
+    ax2.set_xlabel(r"Segment length $\Delta s = 1/N$")
+    ax2.set_ylabel(r"Relative error vs $N=160$")
+    ax2.set_xlim(0.009, 0.14)
+    ax2.set_ylim(1.8e-3, 3.2e-1)
+    ax2.legend(loc="lower right", fontsize=6.3, handlelength=1.4)
+    polish_ax(ax2, log_clean=True)
+
+    add_panel_labels(fig, axes=axes, dx_pt=-10.0, dy_pt=3.0)
+    return fig
+
+
+def fig_whirling_instability(
+    gr: pd.DataFrame,
+    trace: pd.DataFrame,
+    shapes: pd.DataFrame,
+    summ: pd.DataFrame,
+) -> plt.Figure:
+    """Main Fig. 6 — 3-D twirling-to-whirling buckling & overwhirling (170 mm)."""
+    apply_cpc_style()
+    fig = plt.figure(figsize=(W170, 72 * MM), layout="constrained")
+    gs = fig.add_gridspec(1, 3, width_ratios=(1.0, 1.12, 1.44), wspace=0.11)
+    ax0 = fig.add_subplot(gs[0, 0])
+    ax1 = fig.add_subplot(gs[0, 1])
+    ax2 = fig.add_subplot(gs[0, 2], projection="3d")
+
+    tau_c_full = float(summ["tau_c_full"].iloc[0])
+    tau_c_nort = float(summ["tau_c_noRT"].iloc[0])
+    shift_pct = float(summ["rot_trans_shift_pct"].iloc[0])
+
+    # (a) Linear growth rate vs dimensionless torque & rot-trans ablation
+    g_full = gr[gr["model"] == "full_reciprocal"].sort_values("tau_bar")
+    g_nort = gr[gr["model"] == "no_rot_trans"].sort_values("tau_bar")
+    ax0.axhspan(0.0, 1.55, color=BAND, alpha=0.55, zorder=0)
+    ax0.axhline(0.0, color=GREY, lw=0.65, zorder=1)
+    ax0.axvline(1.0, color=GREY, lw=0.65, ls=":", zorder=1)
+    ax0.plot(
+        g_nort["tau_bar"], g_nort["growth_rate_per_Tchi"],
+        color=ORANGE, lw=1.05, ls="--",
+        label=rf"No rot-trans ($\bar{{\tau}}_c={tau_c_nort:.3f}$)",
+        **marker_style(ORANGE, "s", size=4.2),
+    )
+    ax0.plot(
+        g_full["tau_bar"], g_full["growth_rate_per_Tchi"],
+        color=BLUE, lw=1.15,
+        label=rf"Full BacEHD ($\bar{{\tau}}_c={tau_c_full:.3f}$)",
+        **marker_style(BLUE, "o", size=4.4),
+    )
+    ax0.plot(
+        [tau_c_full, tau_c_nort], [0.0, 0.0], lw=0, zorder=5,
+        **marker_style(BLACK, "D", size=4.6),
+    )
+    ax0.annotate(
+        "", xy=(tau_c_full + 0.018, 0.16), xytext=(tau_c_nort - 0.004, 0.16),
+        arrowprops=dict(arrowstyle="-|>", color=VERMILION, lw=1.05, mutation_scale=7.5),
+    )
+    ax0.text(
+        0.978, 0.24, rf"$-{shift_pct:.1f}\%$",
+        fontsize=6.4, color=VERMILION, ha="center", va="bottom", fontweight="bold",
+        bbox=dict(facecolor="#F4F6F9", edgecolor="none", alpha=0.88, pad=0.5),
+    )
+    ax0.set_xlabel(r"Dimensionless torque $\bar{\tau} = \tau_0 L / (8.9\,EI)$")
+    ax0.set_ylabel(r"Growth rate $\sigma_g T_\chi$")
+    ax0.set_xlim(0.62, 1.16)
+    ax0.set_ylim(-1.82, 1.46)
+    ax0.legend(loc="lower right", fontsize=6.1, handlelength=1.4, borderaxespad=0.3)
+    polish_ax(ax0)
+
+    # (b) Supercritical overwhirling & subcritical hysteresis
+    tr_ov = trace[trace["branch"] == "supercritical_1p05"].sort_values("t_bar")
+    tr_s1 = trace[trace["branch"] == "sub_from_straight"].sort_values("t_bar")
+    tr_s2 = trace[trace["branch"] == "sub_from_overwhirling"].sort_values("t_bar")
+    tau_sub = float(summ["tau_sub"].iloc[0])
+
+    ax1.axhline(0.0, color="#D5DBE2", lw=0.55, ls="-", zorder=0)
+    ax1.plot(tr_ov["t_bar"], tr_ov["y_tip"], color=BLUE, lw=1.2,
+             label=r"$y_{\mathrm{tip}}/L$ ($\bar{\tau}=1.05$)")
+    ax1.plot(tr_ov["t_bar"], tr_ov["R_tip"], color=BLUE, lw=1.0, ls="--",
+             label=r"$R_{\mathrm{tip}}/L$ ($\bar{\tau}=1.05$)")
+    ax1.plot(tr_s2["t_bar"], tr_s2["y_tip"], color=VERMILION, lw=1.1,
+             label=rf"$y_{{\mathrm{{tip}}}}/L$ ($\bar{{\tau}}={tau_sub:.2f}$, hyst.)")
+    ax1.plot(tr_s1["t_bar"], tr_s1["R_tip"], color=GREEN, lw=1.25, ls="-.", zorder=4,
+             label=rf"$R_{{\mathrm{{tip}}}}/L$ ($\bar{{\tau}}={tau_sub:.2f}$, str.)")
+    ax1.set_xlabel(r"Dimensionless time $\bar{t} = t / T_\chi$")
+    ax1.set_ylabel("Tip coordinates ($L$)")
+    ax1.set_xlim(0.0, float(tr_ov["t_bar"].max()))
+    ax1.set_ylim(-0.62, 1.56)
+    ax1.legend(
+        loc="upper center", ncol=2, fontsize=5.35,
+        handlelength=1.05, columnspacing=0.42, handletextpad=0.28,
+        borderaxespad=0.38,
+    )
+    polish_ax(ax1)
+
+    # (c) Clean MATLAB-style 3-D evolution snapshots (uniform line width, vertical legend)
+    t_vals = sorted(shapes["t_bar"].unique())
+    t_min, t_max = float(t_vals[0]), float(t_vals[-1])
+    norm = Normalize(vmin=t_min, vmax=t_max)
+    base_cm = plt.get_cmap("viridis_r")
+    cmap = LinearSegmentedColormap.from_list("viridis_r_clean", base_cm(np.linspace(0.12, 0.98, 256)))
+
+    leg_handles = []
+    for tv in t_vals:
+        sub = shapes[np.isclose(shapes["t_bar"], tv)].sort_values("s")
+        col = cmap(norm(tv))
+        ax2.plot(
+            sub["x"], sub["z"], sub["y"],
+            color=col, lw=1.20, alpha=0.95, zorder=4,
+        )
+        leg_handles.append(Line2D([0], [0], color=col, lw=1.20, label=rf"$\bar{{t}}={tv:.1f}$"))
+
+    # Smooth single-loop steady circular crankshaft tip orbit (240 points)
+    ov_ss = tr_ov[tr_ov["t_bar"] >= 3.0]
+    r_orb = float(ov_ss["R_tip"].mean())
+    y_orb = float(ov_ss["y_tip"].mean())
+    th_orb = np.linspace(0.0, 2.0 * np.pi, 240)
+    ax2.plot(
+        r_orb * np.cos(th_orb), r_orb * np.sin(th_orb), np.full_like(th_orb, y_orb),
+        color=VERMILION, lw=0.80, ls=(0, (3.2, 1.8)), zorder=6,
+    )
+    leg_handles.append(Line2D([0], [0], color=VERMILION, lw=0.80, ls=(0, (3.2, 1.8)), label="Tip orbit"))
+
+    # Fixed root anchor marker at origin
+    ax2.scatter([0.0], [0.0], [0.0], color=BLACK, edgecolor="white", lw=0.45, s=20, depthshade=False, zorder=10)
+
+    ax2.set_xlabel(r"$x/L$", labelpad=-11.8, fontsize=6.8)
+    ax2.set_ylabel(r"$z/L$", labelpad=-11.8, fontsize=6.8)
+    ax2.set_zlabel(r"$y/L$", labelpad=-10.2, fontsize=6.8)
+    ax2.set_xticks([-0.4, 0.0, 0.4])
+    ax2.set_yticks([-0.4, 0.0, 0.4])
+    ax2.set_zticks([-0.4, 0.0, 0.4, 0.8])
+    ax2.tick_params(axis="x", labelsize=6.0, pad=-6.2)
+    ax2.tick_params(axis="y", labelsize=6.0, pad=-6.2)
+    ax2.tick_params(axis="z", labelsize=6.0, pad=-4.0)
+    ax2.set_xlim(-0.54, 0.54)
+    ax2.set_ylim(-0.54, 0.54)
+    ax2.set_zlim(-0.52, 1.04)
+    ax2.set_box_aspect((1.0, 1.0, 1.32), zoom=1.18)
+    ax2.view_init(elev=18, azim=38)
+    ax2.grid(True)
+    for axis_3d in (ax2.xaxis, ax2.yaxis, ax2.zaxis):
+        axis_3d._axinfo["grid"]["color"] = (0.85, 0.85, 0.85, 0.85)
+        axis_3d._axinfo["grid"]["linewidth"] = 0.45
+        axis_3d._axinfo["tick"]["outward_factor"] = 0.0
+        axis_3d._axinfo["tick"]["inward_factor"] = 0.14
+    for pane in (ax2.xaxis.pane, ax2.yaxis.pane, ax2.zaxis.pane):
+        pane.set_facecolor((1.0, 1.0, 1.0, 0.0))
+        pane.set_edgecolor("#B8B8B8")
+        pane.set_linewidth(0.55)
+
+    ax2.legend(
+        handles=leg_handles,
+        loc="center left",
+        bbox_to_anchor=(0.94, 0.52),
+        ncol=1,
+        fontsize=5.9,
+        handlelength=1.25,
+        handletextpad=0.35,
+        labelspacing=0.28,
+        borderaxespad=0.1,
+    )
+
+    add_panel_labels(fig, axes=[ax0, ax1, ax2], dx_pt=-10.0, dy_pt=3.0)
+    return fig
+
+
+def save(fig: plt.Figure, stem: str, qa_dir: Path | None = None) -> None:
+    targets = [FIG_OUT / f"{stem}.pdf", MS_FIG / f"{stem}.pdf"]
+    png_p = (qa_dir / f"{stem}.png") if qa_dir else (FIG_OUT / f"{stem}.png")
+    gray_p = (qa_dir / f"{stem}_gray.png") if qa_dir else None
+    save_cpc_figure(fig, targets, png_preview=png_p, grayscale_preview=gray_p)
+    plt.close(fig)
 
 
 def main() -> None:
-    helix = pd.read_csv(DATA / "helix_propulsive_matrix.csv")
-    cantilever = pd.read_csv(DATA / "cantilever_relaxation.csv")
-    jobs = [
-        ("fig_helix_propulsion", fig_helix(helix)),
-        ("fig_cantilever_relaxation", fig_cantilever(cantilever)),
-    ]
+    qa_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+    helix_csv = DATA / "helix_propulsive_matrix.csv"
+    cant_csv = DATA / "cantilever_relaxation.csv"
     ops_csv = DATA / "performance_benchmark_operators.csv"
     e2e_csv = DATA / "performance_benchmark_e2e.csv"
-    if ops_csv.is_file() and e2e_csv.is_file():
-        ops = pd.read_csv(ops_csv)
-        e2e = pd.read_csv(e2e_csv)
-        jobs.append(("fig_performance_benchmark", fig_performance(ops, e2e)))
-    qa_dir = os.environ.get("SCIPILOT_SCRIPTS", "")
-    if qa_dir and Path(qa_dir).is_dir():
-        sys.path.insert(0, qa_dir)
-    try:
-        from visual_qa import audit_layout, print_report, render_preview
-    except ImportError:
-        audit_layout = print_report = render_preview = None
+    el_sweep_csv = DATA / "elastica_uniform_flow_sweep.csv"
+    el_conv_csv = DATA / "elastica_uniform_flow_convergence.csv"
+    el_shapes_csv = DATA / "elastica_uniform_flow_shapes.csv"
+    wh_gr_csv = DATA / "whirling_growth_rates.csv"
+    wh_tr_csv = DATA / "whirling_overwhirling_trace.csv"
+    wh_sh_csv = DATA / "whirling_shapes_3d.csv"
+    wh_sum_csv = DATA / "whirling_summary.csv"
 
-    for name, fig in jobs:
-        save(fig, FIG / name)
-        preview = FIG / f"_{name}_preview.png"
-        if render_preview is not None:
-            render_preview(fig, str(preview), dpi=150)
-        else:
-            fig.savefig(preview, dpi=150)
-        print(f"\n== {name}")
-        if audit_layout is not None and print_report is not None:
-            print_report(audit_layout(fig))
-        plt.close(fig)
+    if helix_csv.is_file():
+        save(fig_helix(pd.read_csv(helix_csv)), "fig_helix_propulsion", qa_dir)
+    if cant_csv.is_file():
+        save(fig_cantilever(pd.read_csv(cant_csv)), "fig_cantilever_relaxation", qa_dir)
+    if ops_csv.is_file() and e2e_csv.is_file():
+        save(fig_performance(pd.read_csv(ops_csv), pd.read_csv(e2e_csv)), "fig_performance_benchmark", qa_dir)
+    if el_sweep_csv.is_file() and el_conv_csv.is_file() and el_shapes_csv.is_file():
+        save(
+            fig_elastica_uniform_flow(
+                pd.read_csv(el_sweep_csv),
+                pd.read_csv(el_conv_csv),
+                pd.read_csv(el_shapes_csv),
+            ),
+            "fig_elastica_uniform_flow",
+            qa_dir,
+        )
+    if wh_gr_csv.is_file() and wh_tr_csv.is_file() and wh_sh_csv.is_file() and wh_sum_csv.is_file():
+        save(
+            fig_whirling_instability(
+                pd.read_csv(wh_gr_csv),
+                pd.read_csv(wh_tr_csv),
+                pd.read_csv(wh_sh_csv),
+                pd.read_csv(wh_sum_csv),
+            ),
+            "fig_whirling_instability",
+            qa_dir,
+        )
 
 
 if __name__ == "__main__":

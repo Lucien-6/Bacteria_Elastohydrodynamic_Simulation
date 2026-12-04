@@ -38,7 +38,7 @@
 %    Z - [n x 1] State with required first-segment angles overwritten
 %
 %  References:
-%    [1] Walker et al. (2020), Physical Review E.
+%    [1] Walker et al. (2020), Phys. Rev. Fluids 5, 123103.
 %        (Clamped-end boundary condition; geometric projection step)
 %
 %  Author:  Lucien (lucien-6@qq.com)

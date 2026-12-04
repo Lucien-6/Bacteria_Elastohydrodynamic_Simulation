@@ -29,7 +29,7 @@
 %    Time [s] | Length [um] | Velocity [um/s] | Force [pN] | Angle [rad] | Angular velocity [rad/s]
 %
 %  References:
-%    [1] Walker et al. (2020), Physical Review E.
+%    [1] Walker et al. (2020), Phys. Rev. Fluids 5, 123103.
 %    [2] Cortez et al. (2005), Physics of Fluids, 17, 031504.
 %    [3] Cortez (2018), J. Comput. Phys. 375, 783-796.
 %

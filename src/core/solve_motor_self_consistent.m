@@ -18,11 +18,15 @@ function tau = solve_motor_self_consistent(a, B, tau_motor, om_max, logf_h)
 %      omega_rel > w_m      -> tau < 0                    (motor acts as a brake)
 %      omega_rel < 0        -> |tau| > |tau_motor|        (forced backwards:
 %                              torque rises above stall)
-%    This follows the measured behaviour of the bacterial flagellar motor,
-%    whose torque-speed curve continues linearly through zero torque and
-%    rises for negative speeds (Berg & Turner 1993; Berg 2003), replacing the
-%    former |omega| law, which was symmetric in the rotation direction and
-%    therefore unphysical for reverse rotation.
+%    This straight line is an idealisation.  The measured E. coli curve is
+%    nearly constant up to a knee and then falls approximately linearly to a
+%    zero-torque speed (Sowa & Berry, Q. Rev. Biophys. 41:103-132, 2008;
+%    Xing et al., Proc. Natl. Acad. Sci. U.S.A. 103:1260-1265, 2006).  Xing
+%    et al. state that this zero-torque speed is 300 Hz at 23 C.  Sowa and
+%    Berry compile an early tethered-cell stall torque of 1300 +/- 50 pN nm
+%    and a later bead estimate of 1260 +/- 190 pN nm.  The examples use
+%    1300 pN nm and 300 Hz as those reference values.  The previous |omega|
+%    law was symmetric in the rotation direction.
 %
 %    Because the law is linear in omega the fixed point is the solution of
 %    a small linear system:

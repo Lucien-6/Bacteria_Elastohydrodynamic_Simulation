@@ -46,7 +46,7 @@ function kappa_raw = compute_pili_curvature(d1, d2, d3, N_k, d1N, d2N, d3N)
 %    zeroed here; callers apply those rules.
 %
 %  References:
-%    [1] Walker et al. (2020), Physical Review E, Eqs. (11)-(12).
+%    [1] Walker et al. (2020), Phys. Rev. Fluids 5, 123103; curvature components kappa_1 = d3 . d2_s, kappa_2 = d1 . d3_s, kappa_3 = d2 . d1_s, stated after Eq. (20).
 %
 %  Author:  Lucien (lucien-6@qq.com)
 %  Created: 2026-09-04

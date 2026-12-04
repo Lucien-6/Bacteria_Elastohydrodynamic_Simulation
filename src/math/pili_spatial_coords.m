@@ -27,7 +27,7 @@
 %    X - [(N_k+1) x 3] Dimensionless node positions in the lab frame
 %
 %  References:
-%    [1] Walker et al. (2020), Physical Review E.
+%    [1] Walker et al. (2020), Phys. Rev. Fluids 5, 123103.
 %        (spatial_coords.m; cumulative Euler-angle-to-position integration)
 %
 %  Author:  Lucien (lucien-6@qq.com)

@@ -2,12 +2,12 @@
 
 [English](README.md) | 中文
 
-> **程序名称:** BacEHD（详见 [`cpc/PROGRAM_SUMMARY.md`](cpc/PROGRAM_SUMMARY.md) 与 [`CITATION.cff`](CITATION.cff)）  
+> **程序名称:** BacEHD（详见 [`validation/PROGRAM_SUMMARY.md`](validation/PROGRAM_SUMMARY.md) 与 [`CITATION.cff`](CITATION.cff)）  
 > **作者:** 陆尚平 (Lucien, [lucien-6@qq.com](mailto:lucien-6@qq.com)), 赵坤 ([kzhao@uestc.edu.cn](mailto:kzhao@uestc.edu.cn))  
 > **仓库:** [GitHub](https://github.com/Lucien-6/Bacteria_Elastohydrodynamic_Simulation)  
 > **创建日期:** 2026-02-06  
-> **更新日期:** 2026-11-25  
-> **版本:** 10.2.2  
+> **更新日期:** 2026-12-04  
+> **版本:** 10.3.0  
 > **运行环境:** 纯基础 MATLAB R2022a+（核心仿真无需 Statistics Toolbox、MEX 或 Python；可选论文重绘脚本位于 `post_processing/`）。
 
 本项目用于模拟刚性细胞胞体与一根或多根柔性纤毛 / 鞭毛在低雷诺数 Stokes 流中的动力学：重力沉降、马达力矩或主动力矩驱动的游动、背景流中的运动，以及布朗运动。胞体通过表面正则化 Stokeslet 点云表示；每根纤毛作为不可伸长 Kirchhoff 弹性杆，并通过正则化 Stokeslet 线段法与流体耦合。
@@ -21,7 +21,8 @@
 - 可选 body-only 胞体布朗运动：胞体 6 自由度协方差来自完整胞体-纤毛耦合有效迁移率，并采用无量纲 SPD 修复及独立可复现随机流；每个区间的增量以恒定广义热力经耦合 ODE 实现（隐式 Ito 漂移、无根部折点）。未开启下一项时，纤毛内部弹性模态本身不接受热噪声。
 - 可选纤毛热涨落（9.0.0+，10.0.0 全面加固，`brownian.pili_thermal`）：纤毛慢弯曲模态与胞体按联合迁移率共同抽取热力，并以受约束探测的中心线力密度及平衡轴向标量力矩密度（`brown_pili_tau`）精确实现，使热模态达到能量均分且扭转泄露可忽略。支持按时间尺度门槛筛选（`brownian.pili_tau_cut_s`）、近简并偏振对保护（`brownian.pili_protect_pairs`）及独立分纤毛随机流（`brownian.pili_rng_seeds`）。扭转和更高阶弯曲模态仍为确定性。适用于被动、本征为直线、根部固支的纤毛。见 [`docs/theory.zh-CN.md`](docs/theory.zh-CN.md) §10.4。
 - 胞体框架 Block Schur 互补水动力预计算（`build_body_precomp`、`build_pili_mobility_blocks`）与快速冻结水动力三色雅可比（`ode_coupled_jacobian`，协同 `LaggedJacobian`），显著加速多纤毛与布朗仿真（10.0.0）。
-- 自动化 CPC 审稿人验证测试套件（[`cpc/run_cpc_tests.m`](cpc/run_cpc_tests.m)、[`cpc/PROGRAM_SUMMARY.md`](cpc/PROGRAM_SUMMARY.md)）、外部细长体/悬臂梁校验驱动（[`validation/`](validation/)）及算子/并行/GPU 扩展基准（[`validation/cpc_performance_benchmark.m`](validation/cpc_performance_benchmark.m)、[`validation/cpc_parallel_and_flowfield_benchmark.m`](validation/cpc_parallel_and_flowfield_benchmark.m)）。
+- 自动化审稿验证套件（[`validation/run_cpc_tests.m`](validation/run_cpc_tests.m)、[`validation/PROGRAM_SUMMARY.md`](validation/PROGRAM_SUMMARY.md)）、细长体/悬臂梁/弹性线/whirling 文献基准、参考核（[`validation/reference/`](validation/reference/)）及算子/并行/GPU 扩展基准（[`validation/cpc_performance_benchmark.m`](validation/cpc_performance_benchmark.m)、[`validation/cpc_parallel_and_flowfield_benchmark.m`](validation/cpc_parallel_and_flowfield_benchmark.m)）。
+- 一条命令复现 CPC 论文全部图、表与视频（[`reproduce_paper.m`](reproduce_paper.m)，论文算例套件位于 [`validation/paper/`](validation/paper/)，10.3.0）。
 - 可选背景流：关闭、均匀流或有限厚度剪切流。
 - 支持自由扭转根部边界条件和恒定马达力矩，用于马达驱动鞭毛。
 - 双鞭毛莱茵衣藻三维游动：在实测双波数 1ω+2ω 平面驱动基础上叠加 17° 手性拍平面倾角与零寄生扭矩近端 1ω+2ω 面外弯矩，复现 1–2 Hz 自旋与左手超螺旋轨迹。详见 [`chlamydomonas/README.zh-CN.md`](chlamydomonas/README.zh-CN.md) 与 [`chlamydomonas/cases/run_3d_helix_2s.m`](chlamydomonas/cases/run_3d_helix_2s.m)。
@@ -37,6 +38,7 @@
 <project_root>/
 ├── main_coupled_simulation.m    # 交互式内联 / JSON 主入口脚本
 ├── run_simulation.m             # 统一仿真主引擎（Windows 与 Linux HPC）
+├── reproduce_paper.m            # 复现 CPC 论文全部图、表与视频的总入口
 ├── src/                         # 物种无关核心求解器模块
 │   ├── config/                  #   JSON 读写、聚合式参数预校验与初始化
 │   ├── geometry/                #   胶囊/自定义胞体与等弦长纤毛构建 + S2 网格缓存
@@ -48,8 +50,8 @@
 ├── configs/                     # 示例与典型物种 JSON 配置模板
 ├── geometry/                    # 示例、大肠杆菌与衣藻点云 CSV 及生成脚本
 ├── chlamydomonas/               # 可插拔双鞭毛衣藻逆向/三维螺旋游动模块
-├── cpc/                         # CPC Program Summary 与 18+2 自动化审稿测试套件
-├── validation/                  # 外部 SBT/悬臂梁校验与算子/并行/GPU 性能基准
+├── validation/                  # 审稿套件、文献基准、性能计时与菌毛热涨落系综
+│   └── paper/                   #   论文算例套件与生产算例驱动
 ├── batch_sweep/                 # 多核 parfor 与 Linux HPC 批量系综/扫参驱动
 ├── post_processing/             # 离线流场/动画重绘、MSD/MSAD 统计与可选 plot_*.py
 ├── docs/                        # 理论与数值模型文档（中英文）
@@ -60,7 +62,7 @@
 
 - MATLAB R2022a 或更新版本（不兼容 GNU Octave）；本项目在 Windows 11 R2026a 上开发测试，并在 Linux 超算 R2023a 上运行验证。更早版本不支持：每次运行用 `jsonencode(..., 'PrettyPrint', true)`（R2021a）写出 `config.json`，默认流场图使用 `clim`（R2022a）。流场色标采用纯基础 MATLAB 线性分位数插值，不依赖 Statistics and Machine Learning Toolbox。
 - PNG 与 PDF 图像由 `exportgraphics` 导出；可选交互式 HTML 图像导出需要 MATLAB R2026a 或更新版本。
-- 胶囊胞体表面布点使用 Anton Semechko 的 MIT 许可 **S2 Sampling Toolbox**，已随本仓库直接打包在 `MATLAB Add-On/Suite of functions to perform uniform sampling of a sphere/` 中（`cpc/run_cpc_tests.m` 与验证脚本自动加入路径，无需额外下载）。
+- 胶囊胞体表面布点使用 Anton Semechko 的 MIT 许可 **S2 Sampling Toolbox**，已随本仓库直接打包在 `MATLAB Add-On/Suite of functions to perform uniform sampling of a sphere/` 中（`validation/run_cpc_tests.m` 与其他验证脚本自动加入路径，无需额外下载）。
 - 运行核心 MATLAB 仿真不需要 Python / Conda / pip；仅可选的论文重绘脚本（`post_processing/plot_*.py`）使用 [`requirements.txt`](requirements.txt) 中列出的 Python 绘图包。
 - **Parallel Computing Toolbox**（及可选 CUDA GPU）为可选依赖：用于批量并行扫描（`batch_sweep/`）以及多帧流场动画自动加速（`use_gpu = 'auto'`、`use_parallel = 'auto'`），无工具箱或无 GPU 时自动回退为串行 CPU。
 
@@ -71,12 +73,22 @@
 ### 审稿复现测试与性能基准（CPC Test Run）
 
 ```matlab
-addpath('cpc'); addpath('validation');
+addpath('validation');
 run_cpc_tests('SkipExternal', true)      % 18 项内置物理与数值核验（~22.5 s）
-run_cpc_tests                            % 18 项内置 + 2 项外部文献基准（~1-2 min）
+run_cpc_tests                            % 18 项内置 + 4 项外部文献基准（~6 min）
 cpc_performance_benchmark                % Block Schur 与三色雅可比加速基准（~17 s）
 cpc_parallel_and_flowfield_benchmark     % parfor 强扩展与 GPU 流场加速基准
 ```
+
+### 复现论文
+
+```matlab
+reproduce_paper('DryRun', true)          % 查看计划、已有输出与环境要求
+reproduce_paper('Stages', 'reviewer')    % tests、external、performance、reciprocity（~7 min）
+reproduce_paper                          % 全部阶段；可断点续跑，中断后重复同一调用即可
+```
+
+各阶段的驱动脚本、耗时与数据要求（Parallel Computing Toolbox、绘图所需 Python，以及衣藻图所需的 Dryad 步态数据）见 [`validation/README.md`](validation/README.md#reproducing-the-paper)。
 
 ### 方式 A：内联参数
 
@@ -137,6 +149,7 @@ cfg.auto_confirm = true;
 | --- | --- |
 | [`main_coupled_simulation.m`](main_coupled_simulation.m) | 主脚本与内联配置入口。 |
 | [`run_simulation.m`](run_simulation.m) | 仿真引擎、积分循环、导出和日志。 |
+| [`reproduce_paper.m`](reproduce_paper.m) | 复现 CPC 论文全部图、表与视频的总入口（10.3.0）。 |
 | [`src/config/load_sim_config.m`](src/config/load_sim_config.m) | JSON 配置读取。 |
 | [`src/config/save_sim_config.m`](src/config/save_sim_config.m) | JSON 配置快照写出。 |
 | [`src/config/validate_simulation_params.m`](src/config/validate_simulation_params.m) | 运行前参数校验。 |

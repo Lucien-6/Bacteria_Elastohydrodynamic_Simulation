@@ -4,8 +4,8 @@ English | [中文](theory.zh-CN.md)
 [Back to README](../README.md)
 
 > **Author:** Shangping Lu (Lucien, [lucien-6@qq.com](mailto:lucien-6@qq.com))  
-> **Updated:** 2026-11-25  
-> **Version:** 10.2.2
+> **Updated:** 2026-12-04  
+> **Version:** 10.3.0
 
 This document describes the physical model and the numerical methods. Practical run instructions are in [`../USER_GUIDE.md`](../USER_GUIDE.md), and release history is in [`../CHANGELOG.md`](../CHANGELOG.md).
 
@@ -375,7 +375,7 @@ In `free_torsion`, the root `d3` moment row is the axial moment balance of the w
 
 ### Motor torque-speed law (v8.2.0)
 
-The effective motor torque follows the linear torque-speed relation of the bacterial flagellar motor (Berg & Turner 1993; Berg 2003), written in the rotor speed relative to the cell body:
+The effective motor torque uses one signed straight line from stall to a zero-torque speed. This is an idealisation, not the measured curve. Sowa and Berry (Q. Rev. Biophys. 41, 103--132, 2008) describe a torque that stays nearly constant up to a knee and then falls approximately linearly; they compile an early tethered-cell stall torque of 1300 +/- 50 pN nm and a later bead estimate of 1260 +/- 190 pN nm. Xing, Bai, Berry and Oster (Proc. Natl. Acad. Sci. U.S.A. 103, 1260--1265, 2006) state that the torque on their idealised curve reaches zero at 300 Hz at 23 C. The numerical examples use 1300 pN nm and 300 Hz as those reference values. The law is written in the rotor speed relative to the cell body:
 
 $$\tau_{\mathrm{eff}} = \tau_{\mathrm{motor}}\left(1 - \frac{\omega_{\mathrm{rel}}}{\omega_{\max}}\right),\qquad
 \omega_{\mathrm{rel}} = \operatorname{sign}(\tau_{\mathrm{motor}})\,\Big[\big(\dot\psi_1 + \cos\theta_1\,\dot\phi_1\big) - \boldsymbol{\Omega}_{\mathrm{body}}\cdot\mathbf{d}_3^{(1)}\Big].$$

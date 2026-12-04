@@ -4,8 +4,8 @@
 [返回中文 README](../README.zh-CN.md)
 
 > **作者:** 陆尚平 (Lucien, [lucien-6@qq.com](mailto:lucien-6@qq.com))  
-> **更新日期:** 2026-11-25  
-> **版本:** 10.2.2
+> **更新日期:** 2026-12-04  
+> **版本:** 10.3.0
 
 本文档说明物理模型和数值方法。实际运行步骤见 [`../USER_GUIDE.md`](../USER_GUIDE.md)，版本历史见 [`../CHANGELOG.md`](../CHANGELOG.md)。
 

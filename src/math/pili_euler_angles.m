@@ -34,7 +34,7 @@ function [theta, phi, psi] = pili_euler_angles(d1, d2, d3)
 %    psi   - [N x 1] Twist angles in [-pi, pi], in radians
 %
 %  References:
-%    [1] Walker et al. (2020), Physical Review E.
+%    [1] Walker et al. (2020), Phys. Rev. Fluids 5, 123103.
 %        (Euler angle parametrisation; this routine inverts pili_directors.m)
 %
 %  Author:  Lucien (lucien-6@qq.com)

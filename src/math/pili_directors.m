@@ -31,7 +31,7 @@ function [d1, d2, d3] = pili_directors(theta, phi, psi)
 %    d3 - [N x 3] Tangent director in the rotated basis
 %
 %  References:
-%    [1] Walker et al. (2020), Physical Review E.
+%    [1] Walker et al. (2020), Phys. Rev. Fluids 5, 123103.
 %
 %  Author:  Lucien (lucien-6@qq.com)
 %  Created: 2026-02-06

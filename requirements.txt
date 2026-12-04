@@ -1,6 +1,6 @@
 # BacEHD (Bacteria Elastohydrodynamic Simulation) — Runtime Requirements
 #
-# Release: 10.2.2 (2026-11-25)
+# Release: 10.3.0 (2026-12-04)
 # Authors: Shangping Lu (Lucien, lucien-6@qq.com), Kun Zhao (kzhao@uestc.edu.cn)
 # Repository: https://github.com/Lucien-6/Bacteria_Elastohydrodynamic_Simulation
 # License: MIT (see LICENSE)
@@ -24,7 +24,7 @@
 #   * S2 Sampling Toolbox ("Suite of functions to perform uniform sampling of
 #     a sphere", MIT License, Copyright (c) 2019 Anton Semechko), bundled under
 #     MATLAB Add-On/Suite of functions to perform uniform sampling of a sphere/.
-#     Added automatically by cpc/run_cpc_tests.m and validation drivers.
+#     Added automatically by validation/run_cpc_tests.m and the other validation drivers.
 
 # ==============================================================================
 # 2. Optional MATLAB Toolboxes & Hardware Acceleration
@@ -42,13 +42,21 @@
 #
 # - Optional interactive HTML figure export (exportgraphics -> .html):
 #   * Requires MATLAB R2026a or later; PNG and vector PDF work on R2022a+.
+#
+# - Reproducing the paper (reproduce_paper.m, validation/paper/):
+#   * Parallel Computing Toolbox is required by the stages suite, thermal and
+#     parallel and by the out-of-plane screen of stage chlamy.
+#   * The measured Chlamydomonas gait (Dryad doi:10.5061/dryad.sbcc2frj6) is
+#     not redistributed; see validation/paper/paper_dryad_gait_file.m.
 
 # ==============================================================================
 # 3. Optional Python Packages (Publication Re-plotting Scripts ONLY)
 # ==============================================================================
 # Core simulations never invoke Python. Only the optional publication figure
-# scripts in post_processing/plot_*.py and chlamydomonas/plotting/*.py use:
+# scripts in post_processing/plot_*.py and chlamydomonas/plotting/*.py
+# (stage figures of reproduce_paper.m) use:
 numpy>=1.24
 pandas>=2.0
 scipy>=1.10
 matplotlib>=3.7
+h5py>=3.8

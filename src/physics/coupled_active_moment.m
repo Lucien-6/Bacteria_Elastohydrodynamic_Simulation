@@ -63,7 +63,7 @@ function M_active = coupled_active_moment(t, k, N_k, d1, d2, d3, d1N, d2N, d3N, 
 %               reaction or motor torque), not the integrated active moment.
 %
 %  References:
-%    [1] Walker et al. (2020), Physical Review E.
+%    [1] Walker et al. (2020), Phys. Rev. Fluids 5, 123103.
 %    [2] 3D-Flexible-Filaments/integrated_internal_moments.m
 %
 %  Author:  Lucien (lucien-6@qq.com)

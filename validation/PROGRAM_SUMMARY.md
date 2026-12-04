@@ -1,6 +1,6 @@
 # CPC Program Summary — BacEHD
 
-Ready-to-paste *Computer Physics Communications* (CPC) Program Summary metadata for **BacEHD** (`v10.2.2`).
+Ready-to-paste *Computer Physics Communications* (CPC) Program Summary metadata for **BacEHD** (`v10.3.0`).
 
 ---
 
@@ -10,7 +10,7 @@ Ready-to-paste *Computer Physics Communications* (CPC) Program Summary metadata 
 - **Code Ocean capsule:** *(optional)*
 - **Licensing provisions:** MIT License (see `LICENSE`; bundled third-party S2 Sampling Toolbox by Anton Semechko is also MIT licensed — see `MATLAB Add-On/Suite of functions to perform uniform sampling of a sphere/LICENSE.md`).
 - **Programming language:** MATLAB (R2022a or later; developed and tested on R2026a on Windows 11 and R2023a on Linux HPC). No Python or external compiled MEX dependencies are required to run simulations.
-- **Supplementary material:** Reviewer verification suite (`cpc/run_cpc_tests.m`), user manual (`USER_GUIDE.md`), external hydrodynamic/elastic benchmark drivers (`validation/`), performance and parallel/GPU scaling drivers (`validation/cpc_performance_benchmark.m`, `validation/cpc_parallel_and_flowfield_benchmark.m`), example JSON configurations (`configs/`), and *Chlamydomonas* 3-D helical swimmer module (`chlamydomonas/`).
+- **Supplementary material:** Reviewer verification suite (`validation/run_cpc_tests.m`), user manual (`USER_GUIDE.md`), external hydrodynamic/elastic benchmark drivers and reference kernels (`validation/`, `validation/reference/`), performance and parallel/GPU scaling drivers (`validation/cpc_performance_benchmark.m`, `validation/cpc_parallel_and_flowfield_benchmark.m`), pilus-thermal ensemble drivers (`validation/thermal/`), publication case suite and production drivers (`validation/paper/`) with the master entry `reproduce_paper.m` that regenerates every figure, table and movie of the paper (Supplementary Table S2), example JSON configurations (`configs/`), and *Chlamydomonas* 3-D helical swimmer module (`chlamydomonas/`).
 - **Journal reference of previous version:** *(Not applicable — first release in CPC)*
 - **Does the new version supersede the previous version?:** *(Not applicable)*
 - **Nature of problem:**
@@ -23,8 +23,8 @@ Ready-to-paste *Computer Physics Communications* (CPC) Program Summary metadata 
   - *Unusual features:* Built-in runtime numerical diagnostics (scale-independent linear-solve backward residuals, condition-number monitoring, weighted reciprocity and dissipation checks), self-contained JSON configuration snapshots, platform-aware MP4/AVI 3-D animation export, and 6-panel 3-D/2-D streamline flow-field reconstruction from saved states.
 - **Running time:**
   Measured on MATLAB R2026a Update 5 (Windows 11, 24-core workstation, NVIDIA GeForce RTX 5080 for optional GPU flow-field post-processing):
-  - Full 18-check reviewer verification suite (`cpc/run_cpc_tests('SkipExternal', true)`): **22.5 s** (the 12 core physics checks take ~3.2 s).
-  - External hydrodynamic/elastic validation drivers (`validation/run_cpc_external_checks`): **~1–2 min** (helix propulsive matrix + cantilever bending relaxation).
+  - Full 18-check built-in reviewer verification suite (`validation/run_cpc_tests('SkipExternal', true)`): **22.5 s** (the 12 core physics checks take ~3.2 s).
+  - External hydrodynamic and linear/nonlinear elastic validation drivers (`validation/run_cpc_external_checks`): **~6 min** (helix propulsive matrix + linear cantilever relaxation + nonlinear uniform-flow elastica + 3-D twirling-to-whirling buckling and overwhirling).
   - Operator & end-to-end performance benchmark (`validation/cpc_performance_benchmark`): **17.2 s**. Single RHS evaluation takes **0.16 ms** (bare capsule, \(N_{\mathrm{body}}=306\), **48.8×** faster than dense LU), **5.13 ms** (1 pilus, 30 segments, **4.13×**), **29.1 ms** (4 pili, 120 segments, **1.46×**), and **49.6 ms** (4 pili, \(N_{\mathrm{body}}=600\), **1.81×**); single Jacobian evaluation takes **18.5 ms** (1 pilus, **72.5×** faster than full FD) to **59.3 ms** (4 pili, \(N_{\mathrm{body}}=600\), **538.6×** faster). Short 0.5 s deterministic settling (1 pilus, \(N_{\mathrm{body}}=306\)) completes in **0.19 s** (**9.60×** speedup vs legacy dense+FD); 0.2 s Brownian trajectory completes in **1.67 s** (**5.13×** speedup).
   - Multi-worker Brownian ensemble (`validation/cpc_parallel_and_flowfield_benchmark`, 32 independent 0.25 s runs, 1 BLAS thread/worker): **77.7 s** (1 worker) → **13.7 s** (16 workers, **5.65×** speedup). 12-frame 3-plane *E. coli* flow-field reconstruction (150,750 exterior points): **6.62 s** (serial CPU) → **1.52 s** (RTX 5080 FP64 GPU + 8-thread pool, **4.36×** speedup; FP64 relative error \(4.3\times 10^{-14}\)).
 

@@ -61,7 +61,7 @@
 %    The root_coupling_k argument is retained for interface stability.
 %
 %  References:
-%    [1] Walker et al. (2020), Physical Review E, Eqs. (11)-(12).
+%    [1] Walker et al. (2020), Phys. Rev. Fluids 5, 123103, Eq. (8).
 %
 %  Author:  Lucien (lucien-6@qq.com)
 %  Created: 2026-02-06

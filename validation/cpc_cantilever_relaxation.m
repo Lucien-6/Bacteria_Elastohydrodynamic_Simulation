@@ -14,15 +14,16 @@ function summary = cpc_cantilever_relaxation(varargin)
 %    kernel.  The free-body bending time is reported beside the fixed-body
 %    time and is not the pass line: that mode moves the body, so it is shorter.
 %
-%    Cases: L = 3 um at 10 and 20 segments per um, and L = 6 um at 10 per um.
-%    Material is the project default (E = 3.279e8 Pa, r = 3 nm, mu = 1e-3).
-%    The filament is attached at site 2, the off-axis site used by the
-%    publication cantilever residual, so the root Euler angle stays away
-%    from the coordinate singularity.
+%    Cases: L = 2, 3, 4.5, 6 and 9 um at 10 segments per um, plus L = 3 um
+%    at 20 segments per um.  Material is the project default
+%    (E = 3.279e8 Pa, r = 3 nm, mu = 1e-3).  The filament is attached at
+%    site 2, the off-axis site used by the publication cantilever residual,
+%    so the root Euler angle stays away from the coordinate singularity.
 %
 %    Pass: the 10 and 20 segment times at 3 um differ by less than 2 percent;
-%    every tau/tau_ref lies in [0.90, 1.10]; the 6 um / 3 um time ratio lies
-%    within 10 percent of the ratio of the two reference times.
+%    every tau/tau_ref lies in [0.90, 1.10]; every length at 10 segments
+%    per um has a time ratio, relative to L = 3 um, within 10 percent of
+%    the same ratio of the reference times.
 %
 %  Syntax:
 %    summary = cpc_cantilever_relaxation()
@@ -43,6 +44,7 @@ root = fileparts(fileparts(mfilename('fullpath')));
 addpath(root);
 addpath(genpath(fullfile(root, 'src')));
 addpath(fileparts(mfilename('fullpath')));
+addpath(fullfile(root, 'validation', 'reference'));
 addpath(fullfile(root, 'MATLAB Add-On', ...
     'Suite of functions to perform uniform sampling of a sphere'));
 
@@ -55,15 +57,15 @@ if ~isfolder(outdir)
     mkdir(outdir);
 end
 
-spec = struct( ...
-    'length_um', {3, 3, 6}, ...
-    'seg_per_um', {10, 20, 10});
+lengths_um = [2, 3, 4.5, 6, 9];
+spec = struct('length_um', num2cell(lengths_um), 'seg_per_um', num2cell(10 * ones(size(lengths_um))));
+spec(end + 1) = struct('length_um', 3, 'seg_per_um', 20); %#ok<AGROW>
 nolog = @(varargin) [];
 beta4 = 1.8751040684039087^4;
 rows = cell(1, numel(spec));
 for k = 1:numel(spec)
     rows{k} = one_length(spec(k).length_um, spec(k).seg_per_um, beta4, nolog);
-    fprintf(['L = %.0f um, %g /um: tau_fixed = %.4f s, tau_ref = %.4f s, ', ...
+    fprintf(['L = %g um, %g /um: tau_fixed = %.4f s, tau_ref = %.4f s, ', ...
         'ratio = %.3f, tau_free = %.4f s\n'], ...
         rows{k}.length_um, rows{k}.seg_per_um, rows{k}.tau_fixed_s, ...
         rows{k}.tau_ref_s, rows{k}.ratio, rows{k}.tau_free_s);
@@ -72,17 +74,19 @@ T = vertcat(rows{:});
 
 i10 = T.length_um == 3 & T.seg_per_um == 10;
 i20 = T.length_um == 3 & T.seg_per_um == 20;
-i6 = T.length_um == 6;
+base = T.seg_per_um == 10;
 seg_rel = abs(T.tau_fixed_s(i10) - T.tau_fixed_s(i20)) / T.tau_fixed_s(i20);
-scale = (T.tau_fixed_s(i6) / T.tau_fixed_s(i10)) / (T.tau_ref_s(i6) / T.tau_ref_s(i10));
+scale = (T.tau_fixed_s(base) / T.tau_fixed_s(i10)) ./ (T.tau_ref_s(base) / T.tau_ref_s(i10));
+scale_err = max(abs(scale - 1));
 passed = seg_rel < 0.02 && all(T.ratio >= 0.90) && all(T.ratio <= 1.10) ...
-    && abs(scale - 1) <= 0.10;
+    && scale_err <= 0.10;
 
 summary = struct('table', T, 'passed', passed, ...
-    'segment_relative_change', seg_rel, 'length_scale_over_reference', scale);
+    'segment_relative_change', seg_rel, 'length_scale_over_reference', scale, ...
+    'length_scale_max_abs_error', scale_err);
 writetable(T, fullfile(outdir, 'cantilever_relaxation.csv'));
 fprintf(['Cantilever check %s.  10 vs 20 seg: %.3f relative; ', ...
-    'length ratio / reference ratio = %.3f\n'], pass_word(passed), seg_rel, scale);
+    'max |length ratio / reference ratio - 1| = %.3f\n'], pass_word(passed), seg_rel, scale_err);
 fprintf('Table: %s\n', fullfile(outdir, 'cantilever_relaxation.csv'));
 end
 

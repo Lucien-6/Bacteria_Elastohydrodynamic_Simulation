@@ -48,7 +48,7 @@
 %    remains within params.delta/2 of an Euler-angle singularity.
 %
 %  References:
-%    [1] Walker et al. (2020), Physical Review E.
+%    [1] Walker et al. (2020), Phys. Rev. Fluids 5, 123103.
 %
 %  Author:  Lucien (lucien-6@qq.com)
 %  Created: 2026-02-06

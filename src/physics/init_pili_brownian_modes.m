@@ -102,7 +102,7 @@ function bp = init_pili_brownian_modes(Z_ref, params, n_orders, opts)
 %    init_pili_brownian_modes:CurvedReference, :SmallGap, :PatternResidual.
 %
 %  References:
-%    [1] Walker et al. (2020), Physical Review E.
+%    [1] Walker et al. (2020), Phys. Rev. Fluids 5, 123103.
 %    [2] Doi & Edwards (1986), The Theory of Polymer Dynamics, ch. 3.
 %
 %  Author:  Lucien (lucien-6@qq.com)

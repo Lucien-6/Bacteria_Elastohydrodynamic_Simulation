@@ -39,7 +39,7 @@ function Z0 = init_coupled_state(params, logf_h)
 %    1e-10.
 %
 %  References:
-%    [1] Walker et al. (2020), Physical Review E.
+%    [1] Walker et al. (2020), Phys. Rev. Fluids 5, 123103.
 %         (Quaternion-based body orientation; pili initial configuration)
 %
 %  Author:  Lucien (lucien-6@qq.com)

@@ -69,7 +69,7 @@ function [L_eff, D_eff, M_eff_dim, M_eff_dimless] = compute_effective_body_brown
 %                increment into a generalised thermal force.
 %
 %  References:
-%    [1] Walker et al. (2020), Physical Review E.
+%    [1] Walker et al. (2020), Phys. Rev. Fluids 5, 123103.
 %    [2] Cortez et al. (2005), Phys. Fluids 17, 031504.
 %
 %  Author:  Lucien (lucien-6@qq.com)
