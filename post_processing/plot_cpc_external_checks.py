@@ -11,7 +11,8 @@ All plots read directly from verified CSV outputs under ``output/cpc_checks``.
 
 Author: Lucien (lucien-6@qq.com)
 Created: 2026-11-15
-Updated: 2026-12-03
+Updated: 2026-12-04 — symbols of the paper: helix radius R_h, pitch Lambda,
+                     torques Gamma (Figs. 4 and 6).
 """
 
 from __future__ import annotations
@@ -78,9 +79,9 @@ def fig_helix(table: pd.DataFrame) -> plt.Figure:
     pitch = production_pitch(table)
     x = pitch["lambda_over_R"].to_numpy()
     series = (
-        ("F", r"$|F|\,/\,(\mu\omega R^{2})$"),
-        ("T", r"$T\,/\,(\mu\omega R^{3})$"),
-        ("D", r"$D\,/\,(\mu U R)$"),
+        ("F", r"$|F|\,/\,(\mu\omega R_{\mathrm{h}}^{2})$"),
+        ("T", r"$\Gamma\,/\,(\mu\omega R_{\mathrm{h}}^{3})$"),
+        ("D", r"$D\,/\,(\mu U R_{\mathrm{h}})$"),
     )
     apply_cpc_style()
     fig = plt.figure(figsize=(W170, 102 * MM), layout="constrained")
@@ -105,7 +106,7 @@ def fig_helix(table: pd.DataFrame) -> plt.Figure:
             x, y_rss, color=BLUE, lw=1.15, zorder=4,
             **marker_style(BLUE, "o", size=4.0),
         )
-        ax.set_xlabel(r"Pitch $\lambda/R$")
+        ax.set_xlabel(r"Pitch $\Lambda/R_{\mathrm{h}}$")
         ax.set_ylabel(ylabel)
         ax.set_xticks(x)
         ax.set_xticklabels([f"{val:g}" for val in x])
@@ -136,7 +137,7 @@ def fig_helix(table: pd.DataFrame) -> plt.Figure:
         f"{lam:g}\n{length:g}"
         for lam, length in zip(cases["lambda_over_R"], cases["L_over_R"])
     ])
-    ax_err.set_xlabel(r"$\lambda/R$ ($L/R$ below each tick)")
+    ax_err.set_xlabel(r"$\Lambda/R_{\mathrm{h}}$ ($L/R_{\mathrm{h}}$ below each tick)")
     ax_err.set_ylabel(r"$(c_{\mathrm{RSS}}-c_{\mathrm{SBT}})\,/\,|c_{\mathrm{SBT}}|$")
     ax_err.set_ylim(-0.062, 0.088)
     ax_err.legend(
@@ -169,7 +170,7 @@ def fig_helix(table: pd.DataFrame) -> plt.Figure:
         else:
             beta_labels.append(f"{val:g}")
     ax_beta.set_xlabel(r"Radius factor $\beta$")
-    ax_beta.set_ylabel(r"$T\,/\,(\mu\omega R^{3})$")
+    ax_beta.set_ylabel(r"$\Gamma\,/\,(\mu\omega R_{\mathrm{h}}^{3})$")
     ax_beta.set_xticks(beta_rows["beta"].to_numpy())
     ax_beta.set_xticklabels(beta_labels)
     polish_ax(ax_beta)
@@ -466,13 +467,13 @@ def fig_whirling_instability(
     ax0.plot(
         g_nort["tau_bar"], g_nort["growth_rate_per_Tchi"],
         color=ORANGE, lw=1.05, ls="--",
-        label=rf"No rot-trans ($\bar{{\tau}}_c={tau_c_nort:.3f}$)",
+        label=rf"No rot-trans ($\bar{{\Gamma}}_c={tau_c_nort:.3f}$)",
         **marker_style(ORANGE, "s", size=4.2),
     )
     ax0.plot(
         g_full["tau_bar"], g_full["growth_rate_per_Tchi"],
         color=BLUE, lw=1.15,
-        label=rf"Full BacEHD ($\bar{{\tau}}_c={tau_c_full:.3f}$)",
+        label=rf"Full BacEHD ($\bar{{\Gamma}}_c={tau_c_full:.3f}$)",
         **marker_style(BLUE, "o", size=4.4),
     )
     ax0.plot(
@@ -488,7 +489,7 @@ def fig_whirling_instability(
         fontsize=6.4, color=VERMILION, ha="center", va="bottom", fontweight="bold",
         bbox=dict(facecolor="#F4F6F9", edgecolor="none", alpha=0.88, pad=0.5),
     )
-    ax0.set_xlabel(r"Dimensionless torque $\bar{\tau} = \tau_0 L / (8.9\,EI)$")
+    ax0.set_xlabel(r"Dimensionless torque $\bar{\Gamma} = \Gamma_0 L / (8.9\,EI)$")
     ax0.set_ylabel(r"Growth rate $\sigma_g T_\chi$")
     ax0.set_xlim(0.62, 1.16)
     ax0.set_ylim(-1.82, 1.46)
@@ -503,13 +504,13 @@ def fig_whirling_instability(
 
     ax1.axhline(0.0, color="#D5DBE2", lw=0.55, ls="-", zorder=0)
     ax1.plot(tr_ov["t_bar"], tr_ov["y_tip"], color=BLUE, lw=1.2,
-             label=r"$y_{\mathrm{tip}}/L$ ($\bar{\tau}=1.05$)")
+             label=r"$y_{\mathrm{tip}}/L$ ($\bar{\Gamma}=1.05$)")
     ax1.plot(tr_ov["t_bar"], tr_ov["R_tip"], color=BLUE, lw=1.0, ls="--",
-             label=r"$R_{\mathrm{tip}}/L$ ($\bar{\tau}=1.05$)")
+             label=r"$R_{\mathrm{tip}}/L$ ($\bar{\Gamma}=1.05$)")
     ax1.plot(tr_s2["t_bar"], tr_s2["y_tip"], color=VERMILION, lw=1.1,
-             label=rf"$y_{{\mathrm{{tip}}}}/L$ ($\bar{{\tau}}={tau_sub:.2f}$, hyst.)")
+             label=rf"$y_{{\mathrm{{tip}}}}/L$ ($\bar{{\Gamma}}={tau_sub:.2f}$, hyst.)")
     ax1.plot(tr_s1["t_bar"], tr_s1["R_tip"], color=GREEN, lw=1.25, ls="-.", zorder=4,
-             label=rf"$R_{{\mathrm{{tip}}}}/L$ ($\bar{{\tau}}={tau_sub:.2f}$, str.)")
+             label=rf"$R_{{\mathrm{{tip}}}}/L$ ($\bar{{\Gamma}}={tau_sub:.2f}$, str.)")
     ax1.set_xlabel(r"Dimensionless time $\bar{t} = t / T_\chi$")
     ax1.set_ylabel("Tip coordinates ($L$)")
     ax1.set_xlim(0.0, float(tr_ov["t_bar"].max()))

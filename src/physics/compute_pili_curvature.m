@@ -8,8 +8,9 @@ function kappa_raw = compute_pili_curvature(d1, d2, d3, N_k, d1N, d2N, d3N)
 %    (ds = 1/N_k in pilus-length units).  This is the SINGLE curvature
 %    operator shared by the run-time elastic moments
 %    (compute_pili_elastic_moments) and by the intrinsic-curvature
-%    initialisation (init_coupled_params), so that kappa_live - kb0 is
-%    bit-exact zero in the reference configuration.
+%    initialisation (init_coupled_params), so that for 'frozen' pili
+%    kappa_live - kb0 is bit-exact zero in the reference configuration
+%    (the 'zero', 'constant' and 'helix' overrides set kb0 directly).
 %
 %    Stencil (node-centred, second order):
 %      * Director values d_i at node i (i = 1..N_k+1) come from
@@ -50,6 +51,7 @@ function kappa_raw = compute_pili_curvature(d1, d2, d3, N_k, d1N, d2N, d3N)
 %
 %  Author:  Lucien (lucien-6@qq.com)
 %  Created: 2026-09-04
+%  Updated: 2026-12-04 — comment corrections only; no behavioural change.
 
 %% Node-centred directors (reuse precomputed if all three are provided)
 if nargin >= 7 && ~isempty(d1N) && ~isempty(d2N) && ~isempty(d3N)

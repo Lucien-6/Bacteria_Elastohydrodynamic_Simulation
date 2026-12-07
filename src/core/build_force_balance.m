@@ -35,6 +35,9 @@ function [B_global, twist_seg_lengths, B_blocks] = build_force_balance(geom, par
 %
 %  Author:  Lucien (lucien-6@qq.com)
 %  Created: 2026-11-12
+%  Updated: 2026-12-05 — free-torsion psi_1 row projects onto the
+%            first-segment tangent (the rotor axis), not the extrapolated
+%            root nodal director.
 
 N_body = params.N_body;
 M      = params.M_pili;
@@ -169,6 +172,17 @@ for k = 1:M
     d1N_i = d1N(1:N_k, :);    % [N_k x 3]  (rows used by row i = 1..N_k)
     d2N_i = d2N(1:N_k, :);
     d3N_i = d3N(1:N_k, :);
+
+    %  Free-torsion psi_1 row: whole-filament axial moment balance.  The
+    %  motor law observes the rotor speed about the first-segment tangent
+    %  d3_k(1,:), so this row must project onto that axis.  The extrapolated
+    %  root nodal director d3N(1,:) differs from it once the filament bends
+    %  (about 7 deg at 5 segments per micrometre).  Clamped roots replace
+    %  the row with a kinematic constraint and are left unchanged.
+    if isfield(params, 'root_coupling') && numel(params.root_coupling) >= k && ...
+            strcmp(params.root_coupling{k}, 'free_torsion')
+        d3N_i(1, :) = d3_k(1, :);
+    end
 
     %% Block 1: Off-diagonal (j > i, j <= N_k)
     if N_k > 1

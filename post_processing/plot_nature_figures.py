@@ -15,7 +15,8 @@ All plots read directly from saved simulation tables under
 
 Author: Lucien (lucien-6@qq.com)
 Created: 2026-11-14
-Updated: 2026-12-03
+Updated: 2026-12-04 — Fig. 3 keeps the default N_body = 300 and labels the tolerance
+                     axis; Fig. 7 adds the short-lag D_t; appendages labelled pili.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ import numpy as np
 import pandas as pd
 import scipy.io as sio
 from matplotlib.lines import Line2D
+from matplotlib.ticker import FixedFormatter, FixedLocator
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cpc_style import (  # noqa: E402
@@ -170,9 +172,12 @@ def fig_brownian() -> plt.Figure:
         r"$\Delta t_B$ 5 ms",
     ]
     rows = table.loc[order]
+    short = load_csv("brownian_short_lag.csv").set_index("id").loc[order]
     x = np.arange(len(order))
     dt = rows["D_T_ratio"].to_numpy()
     dt_se = (rows["D_T_se"] / rows["D_T_pred"]).to_numpy()
+    ds = short["D_T_short_ratio"].to_numpy()
+    ds_se = short["D_T_short_ratio_se"].to_numpy()
     dr = rows["D_perp_ratio"].to_numpy()
     dr_se = (rows["D_perp_se"] / rows["D_perp_pred"]).to_numpy()
     sink_id = "VAL-cap-brown-sed"
@@ -201,6 +206,21 @@ def fig_brownian() -> plt.Figure:
         ax.set_ylabel(ylabel)
         polish_ax(ax)
 
+    axes[0].errorbar(
+        x + 0.22, ds, yerr=ds_se, fmt="s", color=ORANGE,
+        mfc="white", mec=ORANGE, mew=0.9, ms=3.8,
+        lw=0, elinewidth=0.9, capsize=1.8, capthick=0.75, zorder=4,
+    )
+    axes[0].legend(
+        handles=[
+            Line2D([0], [0], lw=0, marker="o", color=BLUE, mfc=BLUE, mec="white", ms=4.5,
+                   label=r"Lags $0.1T_{\mathrm{obs}}$–$0.5T_{\mathrm{obs}}$"),
+            Line2D([0], [0], lw=0, marker="s", color=ORANGE, mfc="white", mec=ORANGE, mew=0.9, ms=3.8,
+                   label="Output step"),
+        ],
+        loc="lower left", fontsize=6.0, handletextpad=0.3, borderaxespad=0.4,
+    )
+
     axes[0].text(
         0.96, 0.94,
         rf"Capsule + gravity: $V_{{\mathrm{{sink}}}}/V_{{\mathrm{{pred}}}} = {vs:.3f} \pm {vs_se:.3f}$",
@@ -226,26 +246,25 @@ def fig_convergence() -> plt.Figure:
     beta_one = load_csv("convergence_beta_one.csv")
     beta_four = load_csv("convergence_beta_hemi4.csv")
 
-    def drop_default(frame: pd.DataFrame) -> pd.DataFrame:
-        return frame[frame["sweep_value"] != 300].sort_values("sweep_value")
-
     apply_cpc_style()
     fig, axes = plt.subplots(2, 3, figsize=(W170, 110 * MM), layout="constrained")
     ax_a, ax_b, ax_c, ax_d, ax_e, ax_f = axes.ravel()
 
     for frame, color, mk, ls, label in (
-        (drop_default(sphere), BLUE, "o", "-", "Sphere"),
-        (drop_default(capsule), ORANGE, "s", "--", "Capsule"),
-        (drop_default(one), GREEN, "^", "-.", "Capsule + 1 filament"),
+        (sphere.sort_values("sweep_value"), BLUE, "o", "-", "Sphere"),
+        (capsule.sort_values("sweep_value"), ORANGE, "s", "--", "Capsule"),
+        (one.sort_values("sweep_value"), GREEN, "^", "-.", "Capsule + 1 pilus"),
     ):
         _curve(ax_a, frame["sweep_value"], percent(frame["V_rel_to_ref"]), color, mk, ls, label)
     reference_line(ax_a, 0.0)
+    ax_a.axvline(300, color=GREY, lw=0.7, ls=":", zorder=0)
+    ax_a.text(318, 0.02, "default", transform=ax_a.get_xaxis_transform(), fontsize=6.0, color=CHARCOAL)
     ax_a.set_xlabel(r"$N_{\mathrm{body}}$")
     ax_a.set_ylabel(r"$\Delta V_{\mathrm{sink}}\,/\,V_{\mathrm{ref}}$ (%)")
     ax_a.legend(loc="upper right", fontsize=6.4)
 
-    _curve(ax_b, seg_one["sweep_value"], percent(seg_one["V_rel_to_ref"]), GREEN, "^", "-", "1 filament")
-    _curve(ax_b, seg_four["sweep_value"], percent(seg_four["V_rel_to_ref"]), PINK, "D", "--", "4 filaments")
+    _curve(ax_b, seg_one["sweep_value"], percent(seg_one["V_rel_to_ref"]), GREEN, "^", "-", "1 pilus")
+    _curve(ax_b, seg_four["sweep_value"], percent(seg_four["V_rel_to_ref"]), PINK, "D", "--", "4 pili")
     reference_line(ax_b, 0.0)
     ax_b.set_xlabel("Segments per µm")
     ax_b.set_ylabel(r"$\Delta V_{\mathrm{sink}}\,/\,V_{\mathrm{ref}}$ (%)")
@@ -267,22 +286,26 @@ def fig_convergence() -> plt.Figure:
     drawn = tol[tol["V_rel_to_ref"] != 0].sort_values("sweep_value")
     ax_d.plot(
         drawn["sweep_value"], np.abs(percent(drawn["V_rel_to_ref"])),
-        color=GREEN, lw=1.1, label="1 filament", **marker_style(GREEN, "^", size=4.4),
+        color=GREEN, lw=1.1, label="1 pilus", **marker_style(GREEN, "^", size=4.4),
     )
     ax_d.set_xscale("log")
     ax_d.set_yscale("log")
+    ax_d.set_ylim(1e-4, 1e-3)
+    ax_d.yaxis.set_major_locator(FixedLocator([1e-4, 2e-4, 5e-4, 1e-3]))
+    ax_d.yaxis.set_major_formatter(FixedFormatter(
+        [r"$10^{-4}$", r"$2\times10^{-4}$", r"$5\times10^{-4}$", r"$10^{-3}$"]))
     ax_d.set_xlabel("AbsTol = RelTol")
     ax_d.set_ylabel(r"$|\Delta V_{\mathrm{sink}}|\,/\,V_{\mathrm{ref}}$ (%)")
     ax_d.legend(loc="upper left", fontsize=6.5)
 
     _curve(ax_e, eps["sweep_value"], percent(eps["V_rel_to_ref"]), BLUE, "o", "-", "Sphere")
     reference_line(ax_e, 0.0)
-    ax_e.set_xlabel(r"$\varepsilon_{\mathrm{body}}/h$")
+    ax_e.set_xlabel(r"$\varepsilon_{\mathrm{body}}/h_{\mathrm{mean}}$")
     ax_e.set_ylabel(r"$\Delta V_{\mathrm{sink}}\,/\,V_{\mathrm{ref}}$ (%)")
     ax_e.legend(loc="upper right", fontsize=6.5)
 
-    _curve(ax_f, beta_one["sweep_value"], percent(beta_one["V_rel_to_ref"]), GREEN, "^", "-", "1 filament")
-    _curve(ax_f, beta_four["sweep_value"], percent(beta_four["V_rel_to_ref"]), PINK, "D", "--", "4 filaments")
+    _curve(ax_f, beta_one["sweep_value"], percent(beta_one["V_rel_to_ref"]), GREEN, "^", "-", "1 pilus")
+    _curve(ax_f, beta_four["sweep_value"], percent(beta_four["V_rel_to_ref"]), PINK, "D", "--", "4 pili")
     reference_line(ax_f, 0.0)
     ax_f.set_xlabel(r"$\beta$")
     ax_f.set_ylabel(r"$\Delta V_{\mathrm{sink}}\,/\,V_{\mathrm{ref}}$ (%)")
@@ -412,13 +435,13 @@ def fig_fdt() -> plt.Figure:
 
     if have_thermal:
         filaments = [
-            ("VAL-ein-th-pili1", "Capsule + 1 filament", GREEN, "^", "-.", 0.002, False),
-            ("VAL-ein-th-pili4", "Capsule + 4 filaments", PINK, "D", ":", 0.005, False),
+            ("VAL-ein-th-pili1", "Capsule + 1 pilus", GREEN, "^", "-.", 0.002, False),
+            ("VAL-ein-th-pili4", "Capsule + 4 pili", PINK, "D", ":", 0.005, False),
         ]
     else:
         filaments = [
-            ("VAL-ein-pili1", "Capsule + 1 filament", GREEN, "^", "-.", 0.002, False),
-            ("VAL-ein-pili4", "Capsule + 4 filaments", PINK, "D", ":", 0.005, False),
+            ("VAL-ein-pili1", "Capsule + 1 pilus", GREEN, "^", "-.", 0.002, False),
+            ("VAL-ein-pili4", "Capsule + 4 pili", PINK, "D", ":", 0.005, False),
         ]
     series = [
         ("VAL-ein-sphere", "Sphere", BLUE, "o", "-", -0.005, False),
@@ -456,8 +479,8 @@ def fig_fdt() -> plt.Figure:
         )
 
     ylabels = (
-        (r"$\mathrm{Var}|\Delta \mathbf{X}|\,/\,\mathrm{Var}_{T,\mathrm{lin}}(\tau)$",
-         r"$\mathrm{Var}|\Delta \boldsymbol{\theta}|\,/\,\mathrm{Var}_{R,\mathrm{lin}}(\tau)$")
+        (r"$\mathrm{Var}|\Delta \mathbf{X}|\,/\,\mathrm{Var}_{\mathrm{T,lin}}(\tau)$",
+         r"$\mathrm{Var}|\Delta \boldsymbol{\theta}|\,/\,\mathrm{Var}_{\mathrm{R,lin}}(\tau)$")
         if use_lin
         else (r"Var$|\Delta X|\,/\,(6\,D_{\mathrm{t}}\,\tau)$",
               r"Var$|\Delta\theta|\,/\,(6\,D_{\mathrm{r}}\,\tau)$")
@@ -579,9 +602,9 @@ def fig_thermal() -> plt.Figure:
     fig, axes = plt.subplots(2, 3, figsize=(W170, 114 * MM), layout="constrained")
 
     time_panels = (
-        (axes[0, 0], "D1", "D1c", "1 filament, 293.15 K"),
-        (axes[0, 1], "C1", None, "1 filament, 2.93 K"),
-        (axes[0, 2], "D4", "D4c", "4 filaments, 293.15 K"),
+        (axes[0, 0], "D1", "D1c", "1 pilus, 293.15 K"),
+        (axes[0, 1], "C1", None, "1 pilus, 2.93 K"),
+        (axes[0, 2], "D4", "D4c", "4 pili, 293.15 K"),
     )
     styles = (
         (0, BLUE, "-", "Order 1, pilus noise"),
@@ -621,9 +644,9 @@ def fig_thermal() -> plt.Figure:
         polish_ax(ax)
 
     lag_panels = (
-        (axes[1, 0], "D1", "D1c", "1 filament", "perp"),
-        (axes[1, 1], "D4", "D4c", "4 filaments", "perp"),
-        (axes[1, 2], "D4", "D4c", "4 filaments", "para"),
+        (axes[1, 0], "D1", "D1c", "1 pilus", "perp"),
+        (axes[1, 1], "D4", "D4c", "4 pili", "perp"),
+        (axes[1, 2], "D4", "D4c", "4 pili", "para"),
     )
     for idx_l, (ax, pilus_name, body_name, note, kind) in enumerate(lag_panels):
         lows, highs = [], []

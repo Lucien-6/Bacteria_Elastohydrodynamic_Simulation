@@ -97,7 +97,12 @@ function [M_joint, info] = compute_effective_coupled_brownian(Z, params)
 %              the body frame over an interval (at the straight rest
 %              state zero for a pilus on the body axis, non-zero for the
 %              symmetric modes of off-axis pili);
-%              sample_brownian_coupled_force subtracts kT * c
+%              sample_brownian_coupled_force cancels kT * c and adds the
+%              body force that keeps that correction from moving the cell,
+%              .W [(6 + 3*sum(N_segments)) x (6+n)] kinematic directions:
+%              column 6+k is the rate of [body velocity; Euler angles] for
+%              a unit rate of a_k, other thermal coordinates and all
+%              non-thermal modes fixed, body at rest (empty for n = 0)
 %
 %  Warnings:
 %    compute_effective_coupled_brownian:AsymmetryHigh  (rel. asymmetry > 1e-2)
@@ -112,6 +117,9 @@ function [M_joint, info] = compute_effective_coupled_brownian(Z, params)
 %  Updated: 2026-11-24 — diagonal preconditioning & solve check for T_hh,
 %                        symmetrise/SPD-repair M_joint before load_drift W,
 %                        adaptive angle-capped h_fd, hold/twist row residuals.
+%  Updated: 2026-12-04 — info.W returned for drift checks (no numerical change).
+%  Updated: 2026-12-06 — comment only: the sampler's held-load correction
+%           now includes the compensating body force.
 
 if ~isfield(params, 'brown_pili') || ~isstruct(params.brown_pili) || ...
         ~isfield(params.brown_pili, 'enabled') || ~params.brown_pili.enabled
@@ -284,16 +292,20 @@ twist_row_resid = norm(diff_rows(is_tw_row, :), 'fro') / max(norm(rhs_full_rows,
 %  directors of the moment balance change).  With g_j(P_k; y) the force on
 %  mode j of the load pattern of mode k at configuration y, averaging the
 %  second-order displacement of an interval over the thermal forces leaves,
-%  next to the Ito drift kT div(M_joint), the term kT * M_joint * c with
+%  next to the Ito drift kT div(M_joint), the term kT * M_joint * [0; c] with
 %
 %      c_j = sum_k  d g_j(P_k; y) / d a_k ,
 %
-%  i.e. a spurious generalised force kT * c.  The sampler subtracts it.
+%  i.e. a spurious generalised force kT * c on the thermal modes.  The
+%  sampler cancels that force and, because c was measured at fixed body
+%  pose, adds the body force that keeps the correction from translating or
+%  rotating the cell.
 %  The derivative is taken along the kinematic direction of each thermal
 %  mode, W = z_probe / M_joint (unit rate of a_k, other thermal coordinates
 %  and all non-thermal modes fixed, body at rest), by central differences
 %  via the matrix-free O(N_k) helper apply_pili_B_force_rows.
 load_drift = zeros(n, 1);
+W = zeros(size(z_probe, 1), 0);
 if n > 0
     W = z_probe / M_joint;
     if any(~isfinite(W(:)))
@@ -335,7 +347,7 @@ info = struct('rel_asym', rel_asym, 'was_projected', was_projected, ...
               'P_load', P_load, 'P_tau', P_tau, 'pattern_resid', pattern_resid, ...
               'hold_pattern_resid', hold_pattern_resid, ...
               'twist_row_resid', twist_row_resid, ...
-              'hold_force', hold_force, 'load_drift', load_drift);
+              'hold_force', hold_force, 'load_drift', load_drift, 'W', W);
 
 end
 

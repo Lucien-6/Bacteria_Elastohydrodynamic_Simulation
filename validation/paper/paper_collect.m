@@ -10,6 +10,7 @@ function R = paper_collect(varargin)
 %      stokes_sphere.csv         sphere sedimentation vs Stokes (VAL-sph-sed, CONV-Nbody-sphere)
 %      brownian_ensembles.csv    D_T, D_R and mean sinking speed (-dZ/T) with bootstrap / standard
 %                                errors vs the model prediction (and Stokes-Einstein for the sphere)
+%      brownian_short_lag.csv    D_T of the same ensembles at the output step (paper_brownian_short_lag)
 %      capsule_orientation.csv   VAL-cap-orient: V(alpha), drift(alpha) vs the exact axisymmetric
 %                                Stokes relation built from the 0 and 90 degree runs
 %      sed_arrangement_length.csv  sedimentation speed / orientation vs arrangement x length
@@ -30,7 +31,9 @@ function R = paper_collect(varargin)
 %    pilus-free Brownian cases (cells with filaments have no valid prediction).
 %
 %  validation_fdt.csv is then extended by paper_fdt_linear with the linear coupled
-%  FDT reference of the thermalised-filament ensembles (Supplementary Fig. S5).
+%  FDT reference of the thermalised-filament ensembles (Supplementary Fig. S5),
+%  and paper_fdt_shape_average writes fdt_shape_average.csv, the long-lag
+%  ratios of the four-filament ensemble against the shape-averaged mobility.
 %
 %  Syntax:
 %    R = paper_collect
@@ -39,6 +42,7 @@ function R = paper_collect(varargin)
 %  Author:  Lucien (lucien-6@qq.com)
 %  Created: 2026-10-12
 %  Updated: 2026-12-04 — v10.3.0: moved to validation/paper/; calls paper_fdt_linear.
+%  Updated: 2026-12-04 — calls paper_fdt_shape_average and paper_brownian_short_lag.
 
 ip = inputParser; addParameter(ip, 'OutRoot', 'paper'); parse(ip, varargin{:});
 root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
@@ -151,6 +155,7 @@ if ~isempty(brows)
     T.V_sink_ratio = T.V_sink_dZ_um_s ./ T.V_sink_pred_um_s;
     T.V_sink_ratio(~(T.V_sink_pred_um_s > 0)) = NaN;          % no gravity: no sinking prediction
     writetable(T, fullfile(od, 'brownian_ensembles.csv')); R.brownian = T;
+    R.brownian_short_lag = paper_brownian_short_lag('OutRoot', ip.Results.OutRoot);
 end
 
 %% ---- arrangement x length
@@ -364,6 +369,9 @@ if ~isempty(rows)
     writetable(T, fullfile(od, 'validation_fdt.csv')); R.validation_fdt = T;
     if any(startsWith(T.id, 'VAL-ein-th-'))
         R.validation_fdt = paper_fdt_linear('OutRoot', ip.Results.OutRoot);
+        if any(R.validation_fdt.id == "VAL-ein-th-pili4")
+            R.fdt_shape_average = paper_fdt_shape_average('OutRoot', ip.Results.OutRoot);
+        end
     end
 end
 

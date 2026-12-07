@@ -14,6 +14,8 @@ batch_sweep/batch_config_snapshot_*.json
 manuscript/
 test/
 _legacy/
+# Third-party code for validation/cpc_walker_comparison.m (cloned, not redistributed)
+external/
 
 # ==============================================================================
 # Copyrighted reference papers, external datasets & Add-On packaging cache

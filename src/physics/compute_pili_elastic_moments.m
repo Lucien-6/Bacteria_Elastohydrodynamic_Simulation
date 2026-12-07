@@ -17,8 +17,9 @@
 %    stencil is second-order accurate (v8.3.0; the earlier nodal-director
 %    backward difference was centred half a segment off the node and
 %    reduced the scheme to first order).  init_coupled_params uses the
-%    same operator for kb0, so kappa - kb0 vanishes bit-exactly in the
-%    reference configuration.
+%    same operator for the 'frozen' kb0, so kappa - kb0 vanishes
+%    bit-exactly in that reference configuration; the 'zero', 'constant'
+%    and 'helix' overrides set kb0 directly.
 %
 %  Syntax:
 %    [kappa1, kappa2, kappa3] = compute_pili_elastic_moments( ...
@@ -68,6 +69,7 @@
 %  Updated: 2026-09-04 (v8.3.0: node-collocated second-order stencil via
 %                       compute_pili_curvature;
 %                       v8.4.0: root twist row zeroed for free_torsion)
+%  Updated: 2026-12-04 — comment corrections only; no behavioural change.
 
 %% Raw nodal curvature via the shared node-centred operator
 %  compute_pili_curvature returns [(N_k+1) x 3] = [kappa_1, kappa_2, kappa_3]

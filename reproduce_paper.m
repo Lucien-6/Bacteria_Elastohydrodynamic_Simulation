@@ -12,15 +12,17 @@ function report = reproduce_paper(varargin)
 %    with 24).
 %
 %    Stage        Paper items                                         Time
-%    tests        Table 3 (18 built-in checks), Appendix A            0.4 min
+%    tests        Table 3 (21 built-in checks), App. A, Ito drift     10 min
 %    external     Figs. 4-6, S4; Table 3 (4 literature benchmarks)    6 min
-%    performance  Fig. 9; Table 4 (operator and end-to-end rows)      0.3 min
+%    comparison   Table 6 (same problem, code of Walker et al.)       6.5 min
+%    performance  Fig. 9; Table 4 (operator and end-to-end rows)      7.6 min
 %    reciprocity  Table S1                                            0.2 min
 %    suite        Figs. 3, 7, 11a-c, S1-S3, S5; Table 5 (SED rows)    0.8 h + 3.6 d
-%    thermal      Fig. 8                                              1.9 h
-%    cyano        Fig. 11d; Table 5 (Brownian rows); Movie S2 data    4.2 h
-%    ecoli        Fig. 12; Table 5; Movies S3-S4 data                 8 min
-%    parallel     Fig. 10; Table 4 (parfor and GPU rows)              5 min
+%    thermal      Fig. 8; Sec. 2.4 hold ablation                      2.0 h
+%    cyano        Fig. 11d; Table 5 (Brownian rows); Movie S2 data    3.5 h
+%    cyano_ensemble Sec. 6.2 twelve-run equipartition                 32 h
+%    ecoli        Fig. 12; Table 5; Movies S3-S4 data; Sec. 6.3       35 min
+%    parallel     Fig. 10; Table 4 (parfor and GPU rows)              41 min
 %    chlamy       Figs. 13, S6, S7; Table 5; Movie S5                 1.8 h
 %    plotdata     data record of Figs. 12, 13 and S7                  0.1 min
 %    figures      every figure PDF (Python, see requirements.txt)     < 5 min
@@ -39,6 +41,8 @@ function report = reproduce_paper(varargin)
 %    * the Dryad archive doi:10.5061/dryad.sbcc2frj6 (measured gait of the
 %      Chlamydomonas cell 1p00 A) for chlamy (Fig. S6) and figures
 %      (Fig. 13a); see validation/paper/paper_dryad_gait_file.m
+%    * a clone of https://gitlab.com/bjwalker/3d-filaments (commit 0ba2b5d)
+%      in external/3d-filaments for comparison (Table 6)
 %    * an FP64 CUDA GPU is optional (parallel, movies)
 %
 %  Syntax:
@@ -133,13 +137,16 @@ end
 
 function plan = stage_plan()
 plan = struct('name', {}, 'items', {}, 'time', {}, 'needs', {}, 'outputs', {}, 'run', {});
-plan(end + 1) = mk('tests', 'Table 3 (18 built-in checks), Appendix A', '0.4 min', {}, ...
-    {'output/cpc_package/cpc_test_report.csv'}, @stage_tests);
+plan(end + 1) = mk('tests', 'Table 3 (21 built-in checks), App. A, Ito drift', '10 min', {}, ...
+    {'output/cpc_package/cpc_test_report.csv', 'output/cpc_checks/ito_drift.csv', ...
+     'output/cpc_checks/ito_drift_tier2.csv'}, @stage_tests);
 plan(end + 1) = mk('external', 'Figs. 4-6, S4; Table 3 (literature benchmarks)', '6 min', {}, ...
     {'output/cpc_checks/helix_propulsive_matrix.csv', 'output/cpc_checks/cantilever_relaxation.csv', ...
      'output/cpc_checks/elastica_uniform_flow_sweep.csv', 'output/cpc_checks/whirling_summary.csv'}, ...
     @stage_external);
-plan(end + 1) = mk('performance', 'Fig. 9; Table 4 (operator and end-to-end rows)', '0.3 min', {}, ...
+plan(end + 1) = mk('comparison', 'Table 6 (same problem, code of Walker et al.)', '6.5 min', {'external'}, ...
+    {'output/cpc_checks/walker_comparison.csv'}, @stage_comparison);
+plan(end + 1) = mk('performance', 'Fig. 9; Table 4 (operator and end-to-end rows)', '7.6 min', {}, ...
     {'output/cpc_checks/performance_benchmark_operators.csv', ...
      'output/cpc_checks/performance_benchmark_e2e.csv'}, @stage_performance);
 plan(end + 1) = mk('reciprocity', 'Table S1', '0.2 min', {}, ...
@@ -148,15 +155,20 @@ plan(end + 1) = mk('suite', 'Figs. 3, 7, 11a-c, S1-S3, S5; Table 5 (SED rows)', 
     {'output/paper/results/convergence_grid.csv', 'output/paper/results/brownian_ensembles.csv', ...
      'output/paper/results/sed_arrangement_length.csv', 'output/paper/results/validation_fdt.csv'}, ...
     @stage_suite);
-plan(end + 1) = mk('thermal', 'Fig. 8', '1.9 h', {}, ...
-    {'output/test_pb/pba_analysis.mat'}, @stage_thermal);
-plan(end + 1) = mk('cyano', 'Fig. 11d; Table 5 (Brownian rows); Movie S2 data', '4.2 h', {'suite'}, ...
+plan(end + 1) = mk('thermal', 'Fig. 8; Sec. 2.4 hold ablation', '2.0 h', {}, ...
+    {'output/test_pb/pba_analysis.mat', 'output/test_pb/hold_ablation.csv'}, @stage_thermal);
+plan(end + 1) = mk('cyano', 'Fig. 11d; Table 5 (Brownian rows); Movie S2 data', '3.5 h', {'suite'}, ...
     {'output/FourPili-Thermal-Full/simulation_results.mat', ...
      'output/FourPili-Thermal-Body-10s/simulation_results.mat', ...
-     'output/cpc_checks/cyano_thermal_sed_comparison.csv'}, @stage_cyano);
-plan(end + 1) = mk('ecoli', 'Fig. 12; Table 5; Movies S3-S4 data', '8 min', {}, ...
-    {'output/Ecoli-Single-Polar-Flagellum/simulation_results.mat'}, @stage_ecoli);
-plan(end + 1) = mk('parallel', 'Fig. 10; Table 4 (parfor and GPU rows)', '5 min', {'ecoli'}, ...
+     'output/FourPili-Thermal-Body-10s-dtB10ms/simulation_results.mat', ...
+     'output/cpc_checks/cyano_thermal_sed_comparison.csv', ...
+     'output/cpc_checks/cyano_tier1_dtB_sensitivity.csv'}, @stage_cyano);
+plan(end + 1) = mk('cyano_ensemble', 'Sec. 6.2 long-run equipartition (12 x 10 s)', '32 h', {}, ...
+    {'output/cpc_checks/cyano_thermal_ensemble.csv'}, @stage_cyano_ensemble);
+plan(end + 1) = mk('ecoli', 'Fig. 12; Table 5; Movies S3-S4 data; Sec. 6.3', '35 min', {}, ...
+    {'output/Ecoli-Single-Polar-Flagellum/simulation_results.mat', ...
+     'output/paper/results/ecoli_resolution.csv'}, @stage_ecoli);
+plan(end + 1) = mk('parallel', 'Fig. 10; Table 4 (parfor and GPU rows)', '41 min', {'ecoli'}, ...
     {'output/cpc_checks/parallel_scaling_benchmark.csv', ...
      'output/cpc_checks/flowfield_gpu_benchmark.csv'}, @stage_parallel);
 plan(end + 1) = mk('chlamy', 'Figs. 13, S6, S7; Table 5; Movie S5', '1.8 h', {}, ...
@@ -208,12 +220,20 @@ end
 function stage_tests(~, ~)
 s = run_cpc_tests('SkipExternal', true);
 require_passed(s, 'run_cpc_tests');
+s = cpc_ito_drift();
+require_passed(s, 'cpc_ito_drift');
+cpc_tier2_drift();
 end
 
 
 function stage_external(~, ~)
 s = run_cpc_external_checks();
 require_passed(s, 'run_cpc_external_checks');
+end
+
+
+function stage_comparison(~, ~)
+cpc_walker_comparison();
 end
 
 
@@ -256,6 +276,7 @@ if ~isempty(o.Workers)
 end
 pba_run_all(n_workers);
 pba_analyse();
+pba_hold_ablation();
 end
 
 
@@ -267,8 +288,14 @@ paper_cyano_thermal_comparison('Force', o.Force);
 end
 
 
+function stage_cyano_ensemble(~, ~)
+paper_cyano_thermal_ensemble('Seeds', 1:12);
+end
+
+
 function stage_ecoli(~, o)
 paper_run_ecoli('Force', o.Force);
+paper_ecoli_resolution('Force', o.Force);
 end
 
 
@@ -368,6 +395,8 @@ fprintf('  Python (%s)%s: %s\n', o.Python, blanks(max(1, 19 - numel(o.Python))),
     tern(st == 0, strtrim(out), 'not found'));
 gait = paper_dryad_gait_file(root);
 fprintf('  Dryad gait (Figs. 13a, S6) : %s\n', tern(isfile(gait), 'found', ['missing: ' gait]));
+walker = fullfile(root, 'external', '3d-filaments', 'dz_free_space.m');
+fprintf('  Walker et al. code (Tab. 6): %s\n', tern(isfile(walker), 'found', ['missing: ' fileparts(walker)]));
 
 if any(strcmp(names, 'suite'))
     fprintf('\nPaper suite (validation/paper):\n');

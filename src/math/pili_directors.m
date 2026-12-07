@@ -11,11 +11,13 @@ function [d1, d2, d3] = pili_directors(theta, phi, psi)
 %    directors are obtained as
 %      d_lab = (params.rot{k}'*d_basis')'.
 %
-%    The Walker (2020) convention is
-%      R = Rz(phi)*Ry(-theta)*Rz(psi),
-%    not textbook ZXZ.  psi rotates d1 and d2 about d3 and therefore does
-%    not change the tangent.  At theta = 0 or pi the Euler coordinates are
-%    gimbal-locked, although the forward director frame remains defined.
+%    These are the Walker (2020) Euler angles, not textbook ZXZ.  With
+%    active rotation matrices and R = Rz(phi)*Ry(theta)*Rz(psi),
+%      (d1, d2, d3) = (R*e_y, -R*e_x, R*e_z),
+%    i.e. d_alpha = Rz(phi)*Ry(theta)*Rz(psi + pi/2)*e_alpha.  psi rotates
+%    d1 and d2 about d3 and therefore does not change the tangent.  At
+%    theta = 0 or pi the Euler coordinates are gimbal-locked, although the
+%    forward director frame remains defined.
 %
 %  Syntax:
 %    [d1, d2, d3] = pili_directors(theta, phi, psi)
@@ -36,6 +38,7 @@ function [d1, d2, d3] = pili_directors(theta, phi, psi)
 %  Author:  Lucien (lucien-6@qq.com)
 %  Created: 2026-02-06
 %  Updated: 2026-07-12
+%  Updated: 2026-12-04 — comment corrections only; no behavioural change.
 
 THETA = theta(:);   PHI = phi(:);   PSI = psi(:);
 

@@ -13,6 +13,8 @@ data are generated.
 
 Author: Lucien (lucien-6@qq.com)
 Created: 2026-11-25
+Updated: 2026-12-04 — symbols of the paper in Figs. 1, 2 and 13 (torques Gamma,
+                     segment index j, moments calligraphic M, helix R_h and Lambda).
 """
 
 from __future__ import annotations
@@ -292,7 +294,7 @@ def fig_architecture() -> None:
         "  Body-frame Block Schur + weighted\n"
         "  reciprocal MRS / RSS / Rotlet (β=√2)\n"
         "• ode_coupled_rhs & 3-colour Jacobian\n"
-        "  + LaggedJacobian + exact motor solve\n"
+        "  + LaggedJacobian + in-call motor solve\n"
         "• Body 6-DOF or slow-mode pili thermal\n"
         "  (brown_pili_tau + held-load drift)",
         edge=VERMILION,
@@ -377,7 +379,7 @@ def fig_architecture() -> None:
         0.30,
         "Verification & Benchmarks (validation/)",
         "validation/run_cpc_tests.m\n"
-        "(18 built-in, ~23 s; 4 external, ~6 min)\n"
+        "(21 built-in, ~36 s; 4 external, ~6 min)\n"
         "helix, cantilever, elastica, whirling & reciprocity\n"
         "cpc_performance_benchmark (Schur + 3-colour Jac)\n"
         "cpc_parallel_and_flowfield_benchmark (parfor/GPU)",
@@ -432,8 +434,8 @@ def fig_physical_model() -> None:
 
     # Three panel frames across the canvas
     _draw_panel_card(ax, 0.008, 0.025, 0.435, 0.945, "a", "Coupled MRS / RSS / Rotlet Discretisation")
-    _draw_panel_card(ax, 0.455, 0.025, 0.265, 0.945, "b", "2nd-Order SVD Rod & Basis")
-    _draw_panel_card(ax, 0.732, 0.025, 0.260, 0.945, "c", "Two-Tier FDT Brownian")
+    _draw_panel_card(ax, 0.455, 0.025, 0.265, 0.945, "b", "2nd-Order Interior Stencil & Basis")
+    _draw_panel_card(ax, 0.732, 0.025, 0.260, 0.945, "c", "Two-Tier Brownian")
 
     # =====================================================================
     # PANEL (a): Rigid MRS capsule + clamped & motor-driven RSS appendages
@@ -529,7 +531,7 @@ def fig_physical_model() -> None:
     )
     ax.add_patch(mot_arc)
     ax.text(x_pole + dis_vis + 0.024, cy - 0.135,
-            "free_torsion motor\n" + r"$\tau_{\mathrm{eff}}(\omega_{\mathrm{rel}})$",
+            "free_torsion motor\n" + r"$\Gamma_{\mathrm{eff}}(\omega_{\mathrm{rel}})$",
             ha="center", va="top", fontsize=5.3, color=VERMILION, linespacing=1.15)
 
     # RSS segments + nodes + linear force density + axial rotlet
@@ -546,7 +548,7 @@ def fig_physical_model() -> None:
         color=PINK, lw=0.85, zorder=6,
     )
     ax.add_patch(rot_arc)
-    ax.text(mx5 + 0.010, my5 - 0.048, r"Rotlet $m_s\mathbf{d}_{3,s}$",
+    ax.text(mx5 + 0.010, my5 - 0.048, r"Rotlet $m_j\mathbf{d}_{3,j}$",
             ha="center", va="top", fontsize=5.3, color=PINK)
     ax.text(0.352, 0.245,
             r"RSS segments ($\varepsilon_{\mathrm{pili}} = \sqrt{2}\,r_{\mathrm{pili}}$)",
@@ -570,7 +572,7 @@ def fig_physical_model() -> None:
         color=GREY, lw=0.75, ls="--", zorder=3,
     )
     ax.add_patch(coupl_arc)
-    ax.text(0.340, 0.760, "Non-local\n" + r"$\mathbf{M}_{BB},\mathbf{M}_{BP},\mathbf{M}_{PB},\mathbf{M}_{PP}$"
+    ax.text(0.340, 0.760, "Non-local\n" + r"$\mathbf{M}_{\mathrm{BB}},\mathbf{M}_{\mathrm{BP}},\mathbf{M}_{\mathrm{PB}},\mathbf{M}_{\mathrm{PP}}$"
             + "\n" + r"$+\,\mathbf{C}_{\mathrm{fwd/rev}},\,\mathbf{M}_{\mathrm{twist}}$",
             ha="center", va="center", fontsize=5.15, color=GREY, linespacing=1.18)
 
@@ -578,7 +580,7 @@ def fig_physical_model() -> None:
     ax.text(0.225, 0.088,
             r"Global system: $\mathbf{L}\dot{\mathbf{z}} = \mathbf{R}$,  $\mathbf{L} = -\mathbf{B}\mathbf{A}\mathbf{Q}$"
             + "\n" + r"$\mathbf{W}_f\mathbf{C}_{\mathrm{fwd}} = \mathbf{C}_{\mathrm{rev}}^{\mathsf{T}}\mathbf{W}_m$,  "
-            + r"$\mathbf{T} = \sum \mathbf{r}_i\!\times\!\mathbf{f}_i + \sum L_s m_s\mathbf{d}_{3,s}$",
+            + r"$\boldsymbol{\Gamma} = \sum \mathbf{r}_i\!\times\!\mathbf{f}_i + \sum L_j m_j\mathbf{d}_{3,j}$",
             ha="center", va="center", fontsize=5.3, color=BLACK,
             bbox=dict(boxstyle="round,pad=0.3", fc="#EEF5FA", ec="#B8C4CE", lw=0.55),
             zorder=5)
@@ -634,7 +636,7 @@ def fig_physical_model() -> None:
     ax.text(0.587, 0.435,
             r"Collocated $O(\Delta s_k^2)$ curvature:" + "\n"
             + r"$\kappa_1 = \mathbf{d}_3^{(i)}\!\cdot\!(\mathbf{d}_{2,i}-\mathbf{d}_{2,i-1})/\Delta s_k$" + "\n"
-            + r"$\mathbf{R}_{\mathrm{rod}} = \mathbf{M}_{\mathrm{el}}(\boldsymbol{\kappa}-\boldsymbol{\kappa}_0) - \mathbf{M}_{\mathrm{act}}$",
+            + r"$\mathbf{R}_{\mathrm{rod}} = \mathcal{M}_{\mathrm{el}}(\boldsymbol{\kappa}-\boldsymbol{\kappa}_0) - \mathcal{M}_{\mathrm{act}}$",
             ha="center", va="center", fontsize=5.15, color=BLACK, linespacing=1.28,
             bbox=dict(boxstyle="round,pad=0.30", fc="#FFF7F2", ec="#E4B399", lw=0.6),
             zorder=5)
@@ -649,7 +651,7 @@ def fig_physical_model() -> None:
     ax.fill([ox, ox - 0.024, ox + 0.024], [oy, oy + 0.128, oy + 0.128],
             color=VERMILION, alpha=0.16, edgecolor=VERMILION, lw=0.55, ls=":")
     draw_arrow(ax, (ox, oy), (ox + 0.015, oy + 0.120), color=VERMILION)
-    ax.text(ox, oy - 0.016, r"$\theta_j < \delta$" + "\n(near pole)", ha="center", va="top",
+    ax.text(ox, oy - 0.016, r"$\theta_j < \theta_{\mathrm{sw}}$" + "\n(near pole)", ha="center", va="top",
             fontsize=5.0, color=VERMILION, linespacing=1.08)
 
     draw_arrow(ax, (0.552, 0.178), (0.618, 0.178), color=BLUE, rad=-0.18)
@@ -663,7 +665,7 @@ def fig_physical_model() -> None:
             fontsize=5.0, color=GREEN, linespacing=1.08)
 
     # =====================================================================
-    # PANEL (c): Two-tier FDT Brownian dynamics
+    # PANEL (c): Two-tier Brownian dynamics
     # =====================================================================
     t1_box = FancyBboxPatch(
         (0.746, 0.520), 0.232, 0.375,
@@ -690,7 +692,7 @@ def fig_physical_model() -> None:
             r"$\mathbf{f}_{\mathrm{th}} = \mathbf{M}_{\mathrm{eff}}^{-1}\,\delta\mathbf{U}/\Delta t_B$" + "\n"
             + r"held constant over $[t_n, t_n\!+\!\Delta t_B]$" + "\n"
             + "• Continuous root (no kink)\n"
-            + "• Implicit Itô drift " + r"$k_B T\,\nabla\!\cdot\!\mathbf{M}$",
+            + "• Implicit Itô drift (rigid bodies)",
             ha="center", va="center", fontsize=5.05, color=BLACK, linespacing=1.24, zorder=5)
 
     t2_box = FancyBboxPatch(
@@ -722,15 +724,15 @@ def fig_physical_model() -> None:
         color=PINK, lw=0.85, zorder=5,
     )
     ax.add_patch(t2_arc)
-    ax.text(xp2[8] + 0.014, yp2[8] - 0.032, r"$\boldsymbol{\tau}_{\mathrm{pili}}$",
+    ax.text(xp2[8] + 0.014, yp2[8] - 0.032, r"$\mathbf{m}_{\mathrm{pili}}$",
             ha="left", va="top", fontsize=5.4, color=PINK, fontweight="bold")
 
     ax.text(0.862, 0.172,
             r"Constrained probe ($\mathbf{A}_{\mathrm{hold}}^{\mathsf{T}}\dot{\mathbf{x}}=0$):" + "\n"
             + r"$\mathbf{F}_{\mathrm{pili}} = \mathbf{P}_{\mathrm{load}}[\mathbf{f}_{\mathrm{th}};\mathbf{g}]$, "
-            + r"$\boldsymbol{\tau}_{\mathrm{pili}} = \mathbf{P}_\tau[\mathbf{f}_{\mathrm{th}};\mathbf{g}]$" + "\n"
+            + r"$\mathbf{m}_{\mathrm{pili}} = \mathbf{P}_m[\mathbf{f}_{\mathrm{th}};\mathbf{g}]$" + "\n"
             + "• Held-load drift fix " + r"$-\tilde{k}_B T\mathbf{c}$" + "\n"
-            + "• Restores equipartition & long-time FDT\n"
+            + "• Restores slow-mode equipartition\n"
             + "• Window: " + r"$\tau_{\mathrm{det}} \lesssim \Delta t_B \lesssim \tau_{\mathrm{slow}}/4$",
             ha="center", va="center", fontsize=4.95, color=BLACK, linespacing=1.22, zorder=5)
 
@@ -825,8 +827,9 @@ def fig_parallel_and_gpu() -> None:
     ax.set_ylabel("Wall-clock time, 12 frames (s)")
     ax.set_ylim(0, tot.max() * 1.35)
     ax.legend(loc="upper right", fontsize=6.2, handlelength=1.1)
+    gpu_err = float(flw.loc[flw["mode"] == "gpu_plus_threadpool", "fp64_rel_err"].iloc[0])
     ax.text(
-        0.96, 0.65, "GPU vs CPU FP64:\nmax rel err 4.3e-14",
+        0.96, 0.65, f"GPU vs CPU FP64:\nmax rel err {gpu_err:.1e}",
         transform=ax.transAxes, ha="right", va="top",
         fontsize=6.0, color=GREY,
     )
@@ -944,11 +947,14 @@ def fig_app_cyanobacteria() -> None:
         ax.set_xlim(0.0, 10.0)
         ax.set_ylim(0.49, 1.04)
         ax.legend(loc="lower left", fontsize=6.0, handlelength=1.4, borderaxespad=0.22)
-        ax.text(
-            0.96, 0.06,
-            r"4 pili ($3$ µm), $293.15$ K" + "\n" + r"twist energy $< 10^{-4}\,k_B T$",
-            transform=ax.transAxes, ha="right", va="bottom", fontsize=6.1, color=GREY,
-        )
+        note = r"4 pili ($3$ µm), $293.15$ K"
+        e_csv = CPC_DIR / "cyano_thermal_energy_summary.csv"
+        if e_csv.is_file():
+            tw = float(pd.read_csv(e_csv)["twist_energy_max_kT"].iloc[0])
+            mant, expo = f"{tw:.1e}".split("e")
+            note += "\n" + rf"twist energy $\leq {mant}\times 10^{{{int(expo)}}}\,k_B T$"
+        ax.text(0.96, 0.06, note, transform=ax.transAxes, ha="right", va="bottom",
+                fontsize=6.1, color=GREY)
         polish_ax(ax)
 
     cpc_panel_labels(fig, axes=axes, dx_pt=-10.0, dy_pt=3.0)
@@ -1492,7 +1498,7 @@ def fig_app_chlamy() -> None:
     q_mid = 0.5 * (q1 + q2)
     ax2.text(
         q_mid[0], q_mid[1], q_mid[2] + 0.85,
-        rf"$P = {float(np.asarray(ch.pitch_um)):.1f}$ µm (LH)",
+        rf"$\Lambda = {float(np.asarray(ch.pitch_um)):.1f}$ µm (LH)",
         fontsize=6.6, color=CHARCOAL, fontweight="normal", ha="center", va="bottom", zorder=12,
     )
 
@@ -1525,7 +1531,7 @@ def fig_app_chlamy() -> None:
         ax2.add_artist(a_r)
     ax2.text(
         r_top[0] - 2.0, r_top[1], r_top[2] + 2.6,
-        rf"$R = {float(np.asarray(ch.radius_um)):.2f}$ µm",
+        rf"$R_{{\mathrm{{h}}}} = {float(np.asarray(ch.radius_um)):.2f}$ µm",
         fontsize=6.5, color=VERMILION, fontweight="normal", ha="right", va="bottom", zorder=12,
     )
 

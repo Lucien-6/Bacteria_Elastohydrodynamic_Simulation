@@ -14,6 +14,106 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [10.3.1] — 2026-12-07
+
+Corrections to the free-torsion motor axis, the coaxial segment integrals,
+and the Tier-2 held-load compensation. Thermal and motor results quoted in
+the CPC manuscript were recomputed with this code. The archived v10.3.0
+release is unchanged.
+
+### Changed
+
+- **Free-torsion projection** (`build_force_balance.m`): the root axial-moment
+  row of a free-torsion filament projects onto the first-segment tangent, the
+  axis used by the motor law, instead of the extrapolated nodal director.
+  Clamped roots are unchanged.
+- **Coaxial segment integrals** (`segment_T0_integrals.m`): \(T_{0,q}\) for
+  \(q = -1,-3,-5,-7\) uses endpoint antiderivatives equivalent to Cortez
+  (2018) that do not cancel when the target lies near the segment axis. The
+  recurrence for \(n \ge 1\) is unchanged.
+- **Held-load compensation** (`sample_brownian_coupled_force.m`): the modal
+  force \(-k_BT\,\mathbf{c}\) is paired with the body force that cancels its
+  rigid velocity, so the correction does not translate or rotate the cell.
+  The modal rates then change by the Schur complement of the joint mobility.
+
+### Added
+
+- **Antithetic Itô-drift check** (`validation/cpc_ito_drift.m`; built-in
+  check `ito_drift` of `run_cpc_tests`): one Tier-1
+  Brownian interval is integrated with η = 0 and η = ±e_k, which returns the
+  mean displacement up to O(Δt_B²) without sampling error. For a rigid
+  sphere with an offset tracking point the force realisation reproduces the
+  drift of Eq. (12) to 4×10⁻⁴ at Δt_B = 50 ms (error proportional to Δt_B);
+  for a capsule with one pilus the realised drift also contains the
+  response of the filament to the body load. `sample_brownian_body_force`
+  takes the deviates as an optional fifth input.
+- **Shape-averaged FDT reference** (`validation/paper/paper_fdt_shape_average.m`,
+  called by `paper_collect`): the rigid-shape body mobility averaged over
+  the equilibrium configurations of the four-pilus thermalised ensemble
+  replaces the straight-rod long-time term of the linear FDT prediction
+  (`output/paper/results/fdt_shape_average.csv`).
+- **Same-problem comparison with the code of Walker et al. (2020)**
+  (`validation/cpc_walker_comparison.m`, `validation/reference/walker2020/background_flow.m`,
+  stage `comparison` of `reproduce_paper.m`): the uniform-flow elastica with
+  the same protocol on the same machine. The external code is cloned into
+  `external/`, which git ignores.
+- **Johnson SBT cross-section sensitivity**: option `a_max_over_a` of
+  `slender_body_load` and the columns `*_johnson_a` of
+  `helix_propulsive_matrix.csv`.
+- **Tier-1 diffusion check** (built-in checks `tier1_diffusion_t` and
+  `tier1_diffusion_r` of `run_cpc_tests`, now 21 built-in checks): 40
+  Tier-1 trajectories of a sphere, 4000 intervals of 10 ms through
+  `ode15s`; translational and rotational diffusivity of the interval
+  increments against kB T tr(M)/3 of the same discretisation, pass band
+  four standard errors.
+- **Short-lag diffusivity of the Tier-1 ensembles**
+  (`validation/paper/paper_brownian_short_lag.m`, called by `paper_collect`,
+  `output/paper/results/brownian_short_lag.csv`): D_t over one output step
+  and the correlation of consecutive increments for the sphere and capsule
+  ensembles of Fig. 7.
+- **Hold ablation of the Tier-2 probe** (`validation/thermal/pba_hold_ablation.m`,
+  stage `thermal`, `output/test_pb/hold_ablation.csv`): modal mobility with
+  all non-thermal modes held, with only the twist or only the fast bending
+  modes held, and with none held, on a bent filament and along a 293.15 K
+  thermal trajectory.
+- **E. coli resolution check** (`validation/paper/paper_ecoli_resolution.m`,
+  stage `ecoli`, `output/paper/results/ecoli_resolution.csv`): 0.4 s runs
+  at 5, 10 and 20 flagellar segments per µm.
+
+### Changed
+
+- **Performance benchmark** (`validation/cpc_performance_benchmark.m`): the
+  legacy forward-difference Jacobian is evaluated in full (all `n_ode + 1`
+  dense right-hand sides) instead of being extrapolated from ten timed
+  columns; every single-call time is the median of seven calls after ten
+  warm-up calls, with the interquartile range; each end-to-end integration
+  is repeated seven times and reports the `ode15s` step, RHS and Jacobian
+  counts; CPU, cores, BLAS threads and memory go to
+  `performance_benchmark_environment.csv`. The CSV column `jac_fd_est_ms` is
+  renamed `jac_fd_ms`.
+- **Cantilever reference drag** (`validation/cpc_cantilever_relaxation.m`):
+  ζ⊥ = 4πμ/[ln(2L/r) − 1/2] from slender-body theory instead of the RSS drag
+  of the same rod, so the check no longer depends on the hydrodynamic
+  kernel; the RSS value is kept as `zeta_perp_rss`.
+- **Paper figures** (`post_processing/plot_nature_figures.py`,
+  `plot_cpc_paper_figures.py`, `plot_cpc_external_checks.py`): Fig. 3 keeps
+  the default N_body = 300 and labels the tolerance axis; Fig. 7 adds the
+  short-lag D_t; the verification figures label the appendages pili;
+  Figs. 1, 2 updated texts. Symbols follow the paper: torques Γ (motor,
+  helix, whirling), segment index j, moments 𝓜, helix radius R_h and pitch
+  Λ (Figs. 1, 4, 6, 13), upright subscripts in Figs. 1 and S5.
+- **Pre-flight warning for N_body > 2000** (`validate_simulation_params`):
+  the message quotes the memory of the dense body mobility block and its
+  Cholesky factor, 2 × 8 × (3 N_body)² bytes, instead of the distance
+  matrix; message text only.
+- **Documentation**: benchmark times and speedups, check counts, and the new
+  drivers in `README*.md`, `validation/README.md`,
+  `validation/PROGRAM_SUMMARY.md`, `docs/theory*.md` and `reproduce_paper.m`;
+  the hold-ablation numbers of `docs/theory*.md` now come from
+  `pba_hold_ablation`.
+
+---
+
 ## [10.3.0] — 2026-12-04
 
 Every figure, table and movie of the CPC manuscript can now be regenerated

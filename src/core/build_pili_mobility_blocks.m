@@ -22,6 +22,9 @@ function [M_PB, M_BP, M_PP, C_twist, M_twist, L_all] = build_pili_mobility_block
 %
 %  Author:  Lucien (lucien-6@qq.com)
 %  Created: 2026-11-24
+%  Updated: 2026-12-04 — comment corrections only; no behavioural change.
+%  Updated: 2026-12-05 — T_{0,q} segment integrals use the cancellation-free
+%            antiderivatives in segment_T0_integrals.
 
 N_total  = size(X_all_bf, 1);
 N_body   = params.N_body;
@@ -111,17 +114,16 @@ inv_R0 = 1 ./ R0;
 inv_R1 = 1 ./ R1;
 
 d0 = x01 .* v1_r + x02 .* v2_r + x03 .* v3_r;
+cx = x02 .* v3_r - x03 .* v2_r;
+cy = x03 .* v1_r - x01 .* v3_r;
+cz = x01 .* v2_r - x02 .* v1_r;
+d_sq = cx.^2 + cy.^2 + cz.^2 + e2_pili .* L2_r;
 
-H0_v = max(L_r .* R0 + d0,        1e-300);
-H1_v = max(L_r .* R1 + d0 + L2_r, 1e-300);
-
-%% ---- T_{n,q} recursion: q = -1, -3, -5 (Cortez 2018) ----
-inv_L  = 1 ./ L_r;
+%% ---- T_{n,q}: cancellation-free T_{0,q}, then the Cortez recurrence ----
 inv_L2 = 1 ./ L2_r;
 d0_L2  = d0 .* inv_L2;
 
-T0m1 = log(H1_v ./ H0_v) .* inv_L;
-T0m3 = inv_R0 ./ H0_v - inv_R1 ./ H1_v;
+[T0m1, T0m3, T0m5, ~] = segment_T0_integrals(R0, R1, d0, L_r, L2_r, d_sq);
 T1m1 = (R1 - R0) .* inv_L2 - d0_L2 .* T0m1;
 T1m3 = (inv_R0 - inv_R1) .* inv_L2 - d0_L2 .* T0m3;
 neg_inv_R1_L2 = -inv_R1 .* inv_L2;
@@ -130,12 +132,7 @@ T3m3 = neg_inv_R1_L2 + 2 * T1m1 .* inv_L2 - d0_L2 .* T2m3;
 
 inv_R0_3 = inv_R0 .* inv_R0 .* inv_R0;
 inv_R1_3 = inv_R1 .* inv_R1 .* inv_R1;
-d_sq = max(L2_r .* (r0_sq + e2_pili) - d0.^2, e2_pili .* L2_r);
-inv_d_sq_3 = (1 / 3) ./ d_sq;
-d1_v   = d0 + L2_r;
 inv3L2 = inv_L2 / 3;
-
-T0m5 = inv_d_sq_3 .* (d1_v .* inv_R1_3 - d0 .* inv_R0_3 + 2 * L2_r .* T0m3);
 T1m5 = (inv_R0_3 - inv_R1_3) .* inv3L2 - d0_L2 .* T0m5;
 
 %% ---- Stokeslet M2 & M1 (3x3 symmetric per pair) ----
@@ -276,28 +273,23 @@ inv_R0 = 1 ./ R0;
 inv_R1 = 1 ./ R1;
 
 d0 = x01 .* v1_r + x02 .* v2_r + x03 .* v3_r;
-d1 = d0 + L2_r;
-
-H0 = max(L_r .* R0 + d0, 1e-300);
-H1 = max(L_r .* R1 + d1, 1e-300);
+cx = x02 .* v3_r - x03 .* v2_r;
+cy = x03 .* v1_r - x01 .* v3_r;
+cz = x01 .* v2_r - x02 .* v1_r;
+d_sq = cx.^2 + cy.^2 + cz.^2 + e2 .* L2_r;
 
 inv_L2 = 1 ./ L2_r;
 d0_L2  = d0 .* inv_L2;
 
-T0m3 = inv_R0 ./ H0 - inv_R1 ./ H1;
-
-d_sq = max(L2_r .* (r0_sq + e2) - d0.^2, e2 .* L2_r);
-inv_d_sq = 1 ./ d_sq;
+[~, T0m3, T0m5, T0m7] = segment_T0_integrals(R0, R1, d0, L_r, L2_r, d_sq);
 
 inv_R0_3 = inv_R0 .* inv_R0 .* inv_R0;
 inv_R1_3 = inv_R1 .* inv_R1 .* inv_R1;
-T0m5 = (inv_d_sq / 3) .* (d1 .* inv_R1_3 - d0 .* inv_R0_3 + 2 * L2_r .* T0m3);
 T1m5 = (inv_R0_3 - inv_R1_3) .* (inv_L2 / 3) - d0_L2 .* T0m5;
 T2m5 = -inv_R1_3 .* (inv_L2 / 3) + T0m3 .* (inv_L2 / 3) - d0_L2 .* T1m5;
 
 inv_R0_5 = inv_R0_3 .* inv_R0 .* inv_R0;
 inv_R1_5 = inv_R1_3 .* inv_R1 .* inv_R1;
-T0m7 = (inv_d_sq / 5) .* (d1 .* inv_R1_5 - d0 .* inv_R0_5 + 4 * L2_r .* T0m5);
 T1m7 = (inv_R0_5 - inv_R1_5) .* (inv_L2 / 5) - d0_L2 .* T0m7;
 T2m7 = -inv_R1_5 .* (inv_L2 / 5) + T0m5 .* (inv_L2 / 5) - d0_L2 .* T1m7;
 
@@ -321,5 +313,7 @@ M_twist = (L_r / 4) .* ( ...
   + (ei_dot_x0 .* ej_dot_v + ei_dot_v .* ej_dot_x0) .* S1 ...
   + ei_dot_v .* ej_dot_v .* S2);
 
+% Midpoint collocation is not W_m-self-adjoint; project with the actual
+% segment-length weights, as in build_global_resistance.
 M_twist = weighted_self_adjoint(M_twist, L_all);
 end

@@ -1,4 +1,4 @@
-function [f_body, g_modes, F_pili, info, tau_pili] = sample_brownian_coupled_force(Z, params, dt_B_s, rng_stream)
+function [f_body, g_modes, F_pili, info, tau_pili] = sample_brownian_coupled_force(Z, params, dt_B_s, rng_stream, eta)
 %SAMPLE_BROWNIAN_COUPLED_FORCE  Thermal forces on the body and the slow pilus modes
 %
 %  Description:
@@ -53,8 +53,14 @@ function [f_body, g_modes, F_pili, info, tau_pili] = sample_brownian_coupled_for
 %    cent of the elastic force at 293 K; at the straight rest state it is
 %    zero for a pilus on the body axis, not for off-axis pili).
 %    The deterministic modal force -kT * c is therefore added to g for the
-%    interval; without it the second bending order of a single pilus
-%    settles about 5 % below equipartition at 293 K.
+%    interval.  c is measured at fixed body pose, so the same increment is
+%    paired with a body force and torque that cancel the rigid velocity
+%    M_b* \delta g.  The correction then changes only the modal rates, through
+%    the Schur complement of the joint mobility.  Without the modal part the
+%    second bending order of a single pilus settles about 5 % below
+%    equipartition at 293 K; without the body compensation that modal force
+%    drags the cell at about 4 % of the Ito drift, across the predicted
+%    direction.
 %
 %    Holding the force over dt_B lowers the stationary variance of a mode of
 %    relaxation rate lambda by the factor (2/x) tanh(x/2), x = lambda dt_B
@@ -75,12 +81,16 @@ function [f_body, g_modes, F_pili, info, tau_pili] = sample_brownian_coupled_for
 %  Syntax:
 %    [f_body, g_modes, F_pili, info] = ...
 %        sample_brownian_coupled_force(Z, params, dt_B_s, rng_stream)
+%    [f_body, g_modes, F_pili, info] = ...
+%        sample_brownian_coupled_force(Z, params, dt_B_s, [], eta)
 %
 %  Inputs:
 %    Z          - [(7 + 3*sum(N_segments)) x 1] State at the interval start
 %    params     - Parameter structure with params.brown_pili initialised
 %    dt_B_s     - Interval length [s] (> 0)
 %    rng_stream - RandStream used for the normal deviates
+%    eta        - (optional) [(6 + n) x 1] deviates to use instead of drawing
+%                 them, e.g. for antithetic drift checks; no stream advances
 %
 %  Outputs:
 %    f_body   - [6x1] Body force (F_0) and torque (F_0 L_0), dimensionless
@@ -102,6 +112,9 @@ function [f_body, g_modes, F_pili, info, tau_pili] = sample_brownian_coupled_for
 %
 %  Author:  Lucien (lucien-6@qq.com)
 %  Created: 2026-11-11
+%  Updated: 2026-12-04 — optional eta input for deterministic drift checks.
+%  Updated: 2026-12-06 — the held-load correction -kT*c is paired with a
+%           compensating body force so it does not drift or spin the cell.
 
 if ~(isscalar(dt_B_s) && isfinite(dt_B_s) && dt_B_s > 0)
     error('sample_brownian_coupled_force:InvalidInterval', ...
@@ -128,7 +141,13 @@ n_y = size(M_joint, 1);
 %  Default: one joint stream.  With per-pilus streams, the body block is
 %  drawn from rng_stream (6 deviates, paired with the body-only scheme)
 %  and each filament contributes only through its own stream.
-eta        = draw_thermal_eta(rng_stream, n_y, params);
+if nargin < 5 || isempty(eta)
+    eta = draw_thermal_eta(rng_stream, n_y, params);
+elseif numel(eta) ~= n_y
+    error('sample_brownian_coupled_force:BadEta', ...
+        'eta must have %d entries (6 body + %d modal), got %d.', n_y, n_y - 6, numel(eta));
+end
+eta        = eta(:);
 dt_dimless = dt_B_s / T_0;
 L_joint    = chol(2 * kT_dimless * M_joint, 'lower');
 dY         = L_joint * eta * sqrt(dt_dimless);
@@ -143,11 +162,18 @@ end
 %% Compensation of the held-load drift
 %  Holding the centreline loads in the body frame leaves, averaged over the
 %  thermal forces, the spurious modal force kT * c
-%  (compute_effective_coupled_brownian, info.load_drift).  It is removed by
-%  a deterministic modal force -kT * c, applied through the same loads.
-g_drift = -kT_dimless * m_info.load_drift;
+%  (compute_effective_coupled_brownian, info.load_drift).  c is the
+%  derivative at fixed body pose, so the cancelling modal force -kT * c is
+%  paired with the body force and torque that remove its rigid velocity.
+%  The modal rates then change by the Schur complement of M_joint.
+g_drift = -kT_dimless * m_info.load_drift(:);
+f_comp  = -(M_joint(1:6, 1:6) \ (M_joint(1:6, 7:end) * g_drift));
+if any(~isfinite(f_comp))
+    error('sample_brownian_coupled_force:NonFiniteForce', ...
+        'Held-load compensation produced a non-finite body force.');
+end
 
-f_body  = force(1:6);
+f_body  = force(1:6) + f_comp;
 g_modes = force(7:end) + g_drift;
 
 %% Centreline force density and balancing axial torque density

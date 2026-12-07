@@ -6,9 +6,10 @@ From MATLAB, with the repository root as the current folder:
 
 ```matlab
 addpath('validation')
-run_cpc_tests('SkipExternal', true)   % 18 built-in checks (~22 s)
-run_cpc_tests                         % 18 built-in + 4 literature benchmarks (~6 min)
-cpc_performance_benchmark             % operator and end-to-end timing (~17 s)
+run_cpc_tests('SkipExternal', true)   % 21 built-in checks (~36 s)
+run_cpc_tests                         % 21 built-in + 4 literature benchmarks (~7 min)
+cpc_ito_drift                         % antithetic check of the Tier-1 Ito drift, Eq. (12) (~4 min)
+cpc_performance_benchmark             % operator and end-to-end timing (~8 min)
 cpc_parallel_and_flowfield_benchmark  % parfor and GPU flow-field timing (~5 min)
 cpc_reciprocity_audit                 % mixed-regularisation audit, Table S1 (~10 s)
 ```
@@ -23,9 +24,11 @@ cpc_reciprocity_audit                 % mixed-regularisation audit, Table S1 (~1
 | `run_cpc_external_checks.m` | Johnson slender-body helix, clamped-cantilever relaxation, nonlinear uniform-flow elastica, and 3-D twirling-to-whirling buckling. |
 | `cpc_reciprocity_audit.m` | Mixed-regularisation reciprocity, dissipation, and cross-block symmetrisation audit across all four microbial cell models (Table S1). |
 | `cpc_performance_benchmark.m`, `cpc_parallel_and_flowfield_benchmark.m` | Section 5 timings. Tables go to `output/cpc_checks/`. |
-| `reference/` | Loads used only by the helix and cantilever checks: project RSS (`rss_line_load`, `rss_body_line_load`), Johnson slender-body theory (`slender_body_load`), and Gray–Hancock resistive-force theory (`rft_helix_load`). |
-| `thermal/` | Pilus-thermal acceptance ensembles behind Fig. 8 (`pba_*`). Not part of the 22 s reviewer suite. |
-| `paper/` | Publication case suite and production drivers behind the remaining figures and tables (see below). |
+| `cpc_ito_drift.m` | Antithetic, sampling-free check of the Tier-1 Itô drift, Eq. (12): offset rigid sphere and a capsule with one pilus. |
+| `cpc_walker_comparison.m` | Same-problem comparison (uniform-flow elastica) with the code of Walker et al. (2020), Table 6; needs a clone of https://gitlab.com/bjwalker/3d-filaments (commit `0ba2b5d`) in `external/3d-filaments`. |
+| `reference/` | Loads used only by the helix and cantilever checks: project RSS (`rss_line_load`, `rss_body_line_load`), Johnson slender-body theory (`slender_body_load`), and Gray–Hancock resistive-force theory (`rft_helix_load`); `walker2020/` holds the uniform-stream `background_flow.m` used with the code of Walker et al. |
+| `thermal/` | Pilus-thermal acceptance ensembles behind Fig. 8 (`pba_*`) and `pba_hold_ablation` (modal mobility with and without the hold of the non-thermal modes, Sec. 2.4). Not part of the 36 s reviewer suite. |
+| `paper/` | Publication case suite and production drivers behind the remaining figures and tables (see below), including `paper_brownian_short_lag` (short-lag diffusivity of the Fig. 7 ensembles) and `paper_ecoli_resolution` (segment-density check of the E. coli swimmer, Sec. 6.3). |
 
 ## Reproducing the paper
 
@@ -33,21 +36,22 @@ cpc_reciprocity_audit                 % mixed-regularisation audit, Table S1 (~1
 
 ```matlab
 reproduce_paper('DryRun', true)          % plan, outputs already present, requirements
-reproduce_paper('Stages', 'reviewer')    % tests, external, performance, reciprocity (~7 min)
+reproduce_paper('Stages', 'reviewer')    % tests, external, performance, reciprocity (~19 min)
 reproduce_paper                          % everything (see the times below)
 reproduce_paper('SkipFDT', true)         % leave out the tier-3 thermal FDT ensembles (~4 d)
 ```
 
 | Stage | Paper items | Drivers | Time* |
 | --- | --- | --- | --- |
-| `tests` | Table 3 (built-in rows), Appendix A | `run_cpc_tests` | 0.4 min |
+| `tests` | Table 3 (built-in rows), Appendix A, Itô drift of Sec. 2.4 | `run_cpc_tests`, `cpc_ito_drift` | 5 min |
 | `external` | Figs. 4–6, S4; Table 3 (external rows) | `run_cpc_external_checks` | 6 min |
-| `performance` | Fig. 9; Table 4 | `cpc_performance_benchmark` | 0.3 min |
+| `comparison` | Table 6 | `cpc_walker_comparison` (code of Walker et al. in `external/3d-filaments`) | 6.5 min |
+| `performance` | Fig. 9; Table 4 | `cpc_performance_benchmark` | 7.6 min |
 | `reciprocity` | Table S1 | `cpc_reciprocity_audit` | 0.2 min |
-| `suite` | Figs. 3, 7, 11a–c, S1–S3, S5; Table 5 (SED rows) | `paper/paper_run_stages` → `paper_collect` → `paper_fdt_linear` | 0.8 h + 3.6 d |
-| `thermal` | Fig. 8 | `thermal/pba_run_all`, `pba_analyse` | 1.9 h |
+| `suite` | Figs. 3, 7, 11a–c, S1–S3, S5; Table 5 (SED rows) | `paper/paper_run_stages` → `paper_collect` → `paper_brownian_short_lag`, `paper_fdt_linear`, `paper_fdt_shape_average` | 0.8 h + 3.6 d |
+| `thermal` | Fig. 8; hold ablation of Sec. 2.4 | `thermal/pba_run_all`, `pba_analyse`, `pba_hold_ablation` | 2.0 h |
 | `cyano` | Fig. 11d; Table 5; Movie S2 data | `paper/paper_run_compare_thermal`, `paper_cyano_thermal_comparison` | 4.2 h |
-| `ecoli` | Fig. 12; Table 5; Movies S3–S4 data | `paper/paper_run_ecoli` | 8 min |
+| `ecoli` | Fig. 12; Table 5; Movies S3–S4 data; resolution check of Sec. 6.3 | `paper/paper_run_ecoli`, `paper_ecoli_resolution` | 35 min |
 | `parallel` | Fig. 10; Table 4 | `cpc_parallel_and_flowfield_benchmark` | 5 min |
 | `chlamy` | Figs. 13, S6, S7; Table 5; Movie S5 | `chlamy_run_preset('HELIX3D_2S')`, `run_planar_phase_sweep`, `paper/paper_chlamy_inverse`, `paper_chlamy_oop` | 1.8 h |
 | `plotdata` | data of Figs. 12, 13, S7 | `paper/paper_export_app_plotdata` | 0.1 min |
@@ -56,7 +60,7 @@ reproduce_paper('SkipFDT', true)         % leave out the tier-3 thermal FDT ense
 
 \*Wall-clock times on the 24-core Windows 11 workstation of the paper (MATLAB R2026a, NVIDIA RTX 5080); the case suite uses its default 19 workers, the thermal ensembles 24 and the out-of-plane screen 8. The 3.6 d of `suite` are the tier-3 ensembles `VAL-ein-th-*` (600 runs, 1620 core-hours) behind the filament rows of Fig. S5; tiers 1–2 take 15 core-hours. The movie times are estimates; all others are measured. Supplementary Table S2 maps every item of the paper to its driver.
 
-Requirements beyond base MATLAB: Parallel Computing Toolbox (stages `suite`, `thermal`, `parallel`, and the out-of-plane screen of `chlamy`); Python 3 with the packages of [`requirements.txt`](../requirements.txt) (`figures`); an FP64 CUDA GPU is optional. The measured *Chlamydomonas* gait (cell `1p00 A`, Qin et al. 2015; Gutierrez et al. 2025) is not redistributed: download the Dryad archive [doi:10.5061/dryad.sbcc2frj6](https://doi.org/10.5061/dryad.sbcc2frj6) and put `Newtonian 1p00 A_Viscosity1.00.mat` where [`paper/paper_dryad_gait_file.m`](paper/paper_dryad_gait_file.m) expects it (needed for Figs. 13a and S6).
+Requirements beyond base MATLAB: Parallel Computing Toolbox (stages `suite`, `thermal`, `parallel`, and the out-of-plane screen of `chlamy`); Python 3 with the packages of [`requirements.txt`](../requirements.txt) (`figures`); an FP64 CUDA GPU is optional. The measured *Chlamydomonas* gait (cell `1p00 A`, Qin et al. 2015; Gutierrez et al. 2025) is not redistributed: download the Dryad archive [doi:10.5061/dryad.sbcc2frj6](https://doi.org/10.5061/dryad.sbcc2frj6) and put `Newtonian 1p00 A_Viscosity1.00.mat` where [`paper/paper_dryad_gait_file.m`](paper/paper_dryad_gait_file.m) expects it (needed for Figs. 13a and S6). Stage `comparison` (Table 6) runs the code of Walker et al. (2020), which is not redistributed either: `git clone https://gitlab.com/bjwalker/3d-filaments.git external/3d-filaments` and `git -C external/3d-filaments checkout 0ba2b5d`.
 
 ### Publication case suite (`paper/`)
 

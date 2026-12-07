@@ -27,14 +27,21 @@ function summary = cpc_parallel_and_flowfield_benchmark(varargin)
 %                <OutDir>/parallel_scaling_benchmark.csv
 %                <OutDir>/flowfield_gpu_benchmark.csv
 %
+%    Each reported wall time is the median of NRepeat measurements after one
+%    warm-up, with the interquartile range from the same Tukey hinges as
+%    cpc_performance_benchmark.  Speedups are ratios of those medians.
+%
 %  Author:  Lucien (lucien-6@qq.com)
 %  Created: 2026-11-25
+%  Updated: 2026-12-05 — parfor, velocity kernel, and 12-frame pipeline
+%           repeated seven times (median and interquartile range).
 
 ip = inputParser;
 addParameter(ip, 'OutDir', '');
 addParameter(ip, 'NRuns', 32, @(x) isnumeric(x) && isscalar(x) && x >= 4);
 addParameter(ip, 'NFrames', 12, @(x) isnumeric(x) && isscalar(x) && x >= 3);
 addParameter(ip, 'SkipParallel', false, @(x) islogical(x) || isnumeric(x));
+addParameter(ip, 'NRepeat', 7, @(x) isnumeric(x) && isscalar(x) && x >= 5 && x <= 7);
 parse(ip, varargin{:});
 
 t_all = tic;
@@ -57,6 +64,7 @@ end
 
 n_runs   = ip.Results.NRuns;
 n_frames = ip.Results.NFrames;
+n_rep    = ip.Results.NRepeat;
 n_cores  = feature('numcores');
 gpu_name = 'none';
 has_gpu  = false;
@@ -95,37 +103,26 @@ cleanup_blas = onCleanup(@() maxNumCompThreads(prev_blas));
 % Warm up JIT on 1 short step
 [~] = run_one_brownian_repeat(params_base, Z0_base, dt_B_s, dt_B_s, 99999);
 
-t0 = tic;
-end_pos_ref = zeros(n_runs, 3);
-for k = 1:n_runs
-    end_pos_ref(k, :) = run_one_brownian_repeat(params_base, Z0_base, T_obs_s, dt_B_s, seeds(k));
-end
-wall_1_1t = toc(t0);
+[wall_1_1t, wall_1_1t_iqr, end_pos_ref, diff_1t] = time_serial_repeats( ...
+    params_base, Z0_base, T_obs_s, dt_B_s, seeds, n_rep, []);
 
 % Also record serial with default multi-threaded BLAS (for full transparency)
 maxNumCompThreads(prev_blas);
-t0 = tic;
-end_pos_def = zeros(n_runs, 3);
-for k = 1:n_runs
-    end_pos_def(k, :) = run_one_brownian_repeat(params_base, Z0_base, T_obs_s, dt_B_s, seeds(k));
-end
-wall_1_def = toc(t0);
+[wall_1_def, wall_1_def_iqr, ~, diff_def] = time_serial_repeats( ...
+    params_base, Z0_base, T_obs_s, dt_B_s, seeds, n_rep, end_pos_ref);
 maxNumCompThreads(1);
 
 p_rows = {};
-p_rows{end+1} = table("serial_default_blas", 1, prev_blas, n_runs, 0, ...
-    wall_1_def, wall_1_1t / wall_1_def, 100 * (wall_1_1t / wall_1_def), ...
-    max(vecnorm(end_pos_def - end_pos_ref, 2, 2)), ...
-    'VariableNames', {'mode', 'n_workers', 'blas_threads_per_worker', 'n_runs', ...
-    'pool_start_s', 'compute_wall_s', 'speedup_vs_1w1t', 'efficiency_pct', 'max_pos_diff_L0'});
-p_rows{end+1} = table("serial_1thread", 1, 1, n_runs, 0, ...
-    wall_1_1t, 1.0, 100.0, 0.0, ...
-    'VariableNames', p_rows{1}.Properties.VariableNames);
+p_rows{end+1} = par_row("serial_default_blas", 1, prev_blas, n_runs, 0, ...
+    wall_1_def, wall_1_def_iqr, wall_1_1t / wall_1_def, 100 * (wall_1_1t / wall_1_def), diff_def, n_rep);
+p_rows{end+1} = par_row("serial_1thread", 1, 1, n_runs, 0, ...
+    wall_1_1t, wall_1_1t_iqr, 1.0, 100.0, diff_1t, n_rep);
 
-fprintf('  %-20s | w=%2d (%2d BLAS) | compute = %6.2f s | speedup = %5.2fx | eff = %5.1f%%\n', ...
-    'serial_default_blas', 1, prev_blas, wall_1_def, wall_1_1t / wall_1_def, 100 * (wall_1_1t / wall_1_def));
-fprintf('  %-20s | w=%2d (%2d BLAS) | compute = %6.2f s | speedup = %5.2fx | eff = %5.1f%%\n', ...
-    'serial_1thread', 1, 1, wall_1_1t, 1.0, 100.0);
+fprintf('  %-20s | w=%2d (%2d BLAS) | median = %6.2f s (IQR %5.2f) | speedup = %5.2fx | n = %d\n', ...
+    'serial_default_blas', 1, prev_blas, wall_1_def, wall_1_def_iqr, wall_1_1t / wall_1_def, n_rep);
+fprintf('  %-20s | w=%2d (%2d BLAS) | median = %6.2f s (IQR %5.2f) | speedup = %5.2fx | n = %d\n', ...
+    'serial_1thread', 1, 1, wall_1_1t, wall_1_1t_iqr, 1.0, n_rep);
+writetable(vertcat(p_rows{:}), par_csv);
 
 if has_pct
     cand_w = [2, 4, 8, 16];
@@ -138,7 +135,20 @@ if has_pct
     for iw = 1:numel(cand_w)
         w = cand_w(iw);
         t_pool = tic;
-        pool = parpool(cl, w);
+        pool = [];
+        pool_err = [];
+        for attempt = 1:2
+            try
+                pool = parpool(cl, w);
+                break
+            catch pool_err
+                delete(gcp('nocreate'));
+                pause(15);
+            end
+        end
+        if isempty(pool)
+            rethrow(pool_err);
+        end
         pool_start_s = toc(t_pool);
 
         % Match batch_run_from_json.m: 1 BLAS thread per worker + local body_precomp
@@ -152,24 +162,31 @@ if has_pct
             [~] = run_one_brownian_repeat(pw, Z0_base, dt_B_s, dt_B_s, 99999);
         end
 
-        t0 = tic;
-        end_pos_w = zeros(n_runs, 3);
-        parfor k = 1:n_runs
-            pw = p_const.Value;
-            end_pos_w(k, :) = run_one_brownian_repeat(pw, Z0_base, T_obs_s, dt_B_s, seeds(k));
+        walls_w = zeros(n_rep, 1);
+        diffs_w = zeros(n_rep, 1);
+        for r = 1:n_rep
+            t0 = tic;
+            end_pos_w = zeros(n_runs, 3);
+            parfor k = 1:n_runs
+                pw = p_const.Value;
+                end_pos_w(k, :) = run_one_brownian_repeat(pw, Z0_base, T_obs_s, dt_B_s, seeds(k));
+            end
+            walls_w(r) = toc(t0);
+            diffs_w(r) = max(vecnorm(end_pos_w - end_pos_ref, 2, 2));
         end
-        wall_w = toc(t0);
-        max_diff = max(vecnorm(end_pos_w - end_pos_ref, 2, 2));
+        [wall_w, wall_w_iqr] = median_iqr(walls_w);
+        max_diff = max(diffs_w);
         sp = wall_1_1t / wall_w;
         eff = 100 * sp / w;
 
-        p_rows{end+1} = table(sprintf("parfor_%dw", w), w, 1, n_runs, pool_start_s, ...
-            wall_w, sp, eff, max_diff, ...
-            'VariableNames', p_rows{1}.Properties.VariableNames);
-        fprintf('  %-20s | w=%2d ( 1 BLAS) | compute = %6.2f s | speedup = %5.2fx | eff = %5.1f%% | pool = %4.1f s | diff = %.1e\n', ...
-            sprintf('parfor_%dw', w), w, wall_w, sp, eff, pool_start_s, max_diff);
+        p_rows{end+1} = par_row(sprintf("parfor_%dw", w), w, 1, n_runs, pool_start_s, ...
+            wall_w, wall_w_iqr, sp, eff, max_diff, n_rep);
+        fprintf('  %-20s | w=%2d ( 1 BLAS) | median = %6.2f s (IQR %5.2f) | speedup = %5.2fx | eff = %5.1f%% | pool = %4.1f s | diff = %.1e\n', ...
+            sprintf('parfor_%dw', w), w, wall_w, wall_w_iqr, sp, eff, pool_start_s, max_diff);
 
         delete(pool);
+        writetable(vertcat(p_rows{:}), par_csv);
+        pause(5);
     end
 end
 clear cleanup_blas;
@@ -211,44 +228,53 @@ hydro_k0 = flowfield_from_saved_state(Z_k0, par_k0, t_k0, nolog);
 pl_cpu = flowfield_grid_velocity(hydro_k0, par_k0, flow_opts_cpu, nolog, true);
 n_ext_pts = sum(~pl_cpu.xz.mask(:)) + sum(~pl_cpu.yz.mask(:)) + sum(~pl_cpu.xy.mask(:));
 
-n_rep_k = 3;
-t0 = tic;
-for r = 1:n_rep_k
+kern_cpu_s = zeros(n_rep, 1);
+for r = 1:n_rep
+    t0 = tic;
     pl_cpu = flowfield_grid_velocity(hydro_k0, par_k0, flow_opts_cpu, nolog, true);
+    kern_cpu_s(r) = toc(t0);
 end
-kern_cpu_ms = 1e3 * toc(t0) / n_rep_k;
+[kern_cpu_med_s, kern_cpu_iqr_s] = median_iqr(kern_cpu_s);
+kern_cpu_ms = 1e3 * kern_cpu_med_s;
+kern_cpu_iqr_ms = 1e3 * kern_cpu_iqr_s;
 
 kern_gpu_ms = NaN;
+kern_gpu_iqr_ms = NaN;
 fp64_rel_err = NaN;
 if has_gpu
     pl_gpu = flowfield_grid_velocity(hydro_k0, par_k0, flow_opts_gpu, nolog, true); % warm-up
     wait(gpuDevice());
-    t0 = tic;
-    for r = 1:n_rep_k
+    kern_gpu_s = zeros(n_rep, 1);
+    for r = 1:n_rep
+        t0 = tic;
         pl_gpu = flowfield_grid_velocity(hydro_k0, par_k0, flow_opts_gpu, nolog, true);
         wait(gpuDevice());
+        kern_gpu_s(r) = toc(t0);
     end
-    kern_gpu_ms = 1e3 * toc(t0) / n_rep_k;
+    [kern_gpu_med_s, kern_gpu_iqr_s] = median_iqr(kern_gpu_s);
+    kern_gpu_ms = 1e3 * kern_gpu_med_s;
+    kern_gpu_iqr_ms = 1e3 * kern_gpu_iqr_s;
     fp64_rel_err = max_plane_rel_diff(pl_cpu, pl_gpu);
-    fprintf('  Kernel 3-plane (%d exterior pts, Nb=%d, Nseg=%d): CPU = %.1f ms -> GPU = %.1f ms (%.2fx) | FP64 rel err = %.2e\n', ...
-        n_ext_pts, par_e.N_body, sum(par_e.N_segments), kern_cpu_ms, kern_gpu_ms, ...
-        kern_cpu_ms / kern_gpu_ms, fp64_rel_err);
+    fprintf('  Kernel 3-plane (%d exterior pts, Nb=%d, Nseg=%d): CPU = %.1f ms (IQR %.1f) -> GPU = %.1f ms (IQR %.1f) (%.2fx) | FP64 rel err = %.2e | n = %d\n', ...
+        n_ext_pts, par_e.N_body, sum(par_e.N_segments), kern_cpu_ms, kern_cpu_iqr_ms, ...
+        kern_gpu_ms, kern_gpu_iqr_ms, kern_cpu_ms / kern_gpu_ms, fp64_rel_err, n_rep);
 end
 
 % B2: Multi-frame batch reconstruction (force + 3-plane velocity + 2-D streamlines)
 f_rows = {};
+flow_names = {'mode', 'n_frames', 'n_exterior_pts', 'n_threads', 'use_gpu', ...
+    'kernel_ms', 'kernel_iqr_ms', 'force_s', 'velocity_s', 'streamlines_s', ...
+    'total_s', 'total_iqr_s', 'speedup_vs_serial', 'slim_cache_MiB_per_frame', ...
+    'fp64_rel_err', 'n_rep'};
 
 % Mode 1: Serial CPU
-[t_force_s, t_vel_s, t_str_s, slim_mib] = bench_flowfield_serial( ...
-    res_e, par_e, frame_idx, flow_opts_cpu, nolog);
-t_tot_serial = t_force_s + t_vel_s + t_str_s;
+[t_force_s, t_vel_s, t_str_s, t_tot_serial, t_tot_serial_iqr, slim_mib] = ...
+    repeat_flow_pipeline(@() bench_flowfield_serial(res_e, par_e, frame_idx, flow_opts_cpu, nolog), n_rep);
 f_rows{end+1} = table("cpu_serial", n_frames_actual, n_ext_pts, 1, false, ...
-    kern_cpu_ms, t_force_s, t_vel_s, t_str_s, t_tot_serial, 1.0, slim_mib, 0.0, ...
-    'VariableNames', {'mode', 'n_frames', 'n_exterior_pts', 'n_threads', 'use_gpu', ...
-    'kernel_ms', 'force_s', 'velocity_s', 'streamlines_s', 'total_s', ...
-    'speedup_vs_serial', 'slim_cache_MiB_per_frame', 'fp64_rel_err'});
-fprintf('  %-20s | force=%5.2fs | vel=%5.2fs | stream=%5.2fs | total=%5.2fs (1.00x) | cache=%.2f MiB/frame\n', ...
-    'cpu_serial', t_force_s, t_vel_s, t_str_s, t_tot_serial, slim_mib);
+    kern_cpu_ms, kern_cpu_iqr_ms, t_force_s, t_vel_s, t_str_s, t_tot_serial, t_tot_serial_iqr, ...
+    1.0, slim_mib, 0.0, n_rep, 'VariableNames', flow_names);
+fprintf('  %-20s | median total=%5.2fs (IQR %4.2f) | n = %d | cache=%.2f MiB/frame\n', ...
+    'cpu_serial', t_tot_serial, t_tot_serial_iqr, n_rep, slim_mib);
 
 % Mode 2 & 3: ThreadPool CPU and Hybrid GPU + ThreadPool
 if has_pct
@@ -261,24 +287,22 @@ if has_pct
         tmp = sin(i); %#ok<NASGU>
     end
 
-    [t_force_tp, t_vel_tp, t_str_tp, ~] = bench_flowfield_threadpool_cpu( ...
-        res_e, par_e, frame_idx, flow_opts_cpu, nolog);
-    t_tot_tp = t_force_tp + t_vel_tp + t_str_tp;
+    [t_force_tp, t_vel_tp, t_str_tp, t_tot_tp, t_tot_tp_iqr, ~] = ...
+        repeat_flow_pipeline(@() bench_flowfield_threadpool_cpu(res_e, par_e, frame_idx, flow_opts_cpu, nolog), n_rep);
     f_rows{end+1} = table("cpu_threadpool", n_frames_actual, n_ext_pts, n_th, false, ...
-        kern_cpu_ms, t_force_tp, t_vel_tp, t_str_tp, t_tot_tp, t_tot_serial / t_tot_tp, slim_mib, 0.0, ...
-        'VariableNames', f_rows{1}.Properties.VariableNames);
-    fprintf('  %-20s | force=%5.2fs | vel=%5.2fs | stream=%5.2fs | total=%5.2fs (%.2fx) | threads=%d\n', ...
-        'cpu_threadpool', t_force_tp, t_vel_tp, t_str_tp, t_tot_tp, t_tot_serial / t_tot_tp, n_th);
+        kern_cpu_ms, kern_cpu_iqr_ms, t_force_tp, t_vel_tp, t_str_tp, t_tot_tp, t_tot_tp_iqr, ...
+        t_tot_serial / t_tot_tp, slim_mib, 0.0, n_rep, 'VariableNames', flow_names);
+    fprintf('  %-20s | median total=%5.2fs (IQR %4.2f, %.2fx) | threads=%d | n = %d\n', ...
+        'cpu_threadpool', t_tot_tp, t_tot_tp_iqr, t_tot_serial / t_tot_tp, n_th, n_rep);
 
     if has_gpu
-        [t_force_g, t_vel_g, t_str_g, ~] = bench_flowfield_gpu_threadpool( ...
-            res_e, par_e, frame_idx, flow_opts_gpu, nolog);
-        t_tot_g = t_force_g + t_vel_g + t_str_g;
+        [t_force_g, t_vel_g, t_str_g, t_tot_g, t_tot_g_iqr, ~] = ...
+            repeat_flow_pipeline(@() bench_flowfield_gpu_threadpool(res_e, par_e, frame_idx, flow_opts_gpu, nolog), n_rep);
         f_rows{end+1} = table("gpu_plus_threadpool", n_frames_actual, n_ext_pts, n_th, true, ...
-            kern_gpu_ms, t_force_g, t_vel_g, t_str_g, t_tot_g, t_tot_serial / t_tot_g, slim_mib, fp64_rel_err, ...
-            'VariableNames', f_rows{1}.Properties.VariableNames);
-        fprintf('  %-20s | force=%5.2fs | vel=%5.2fs | stream=%5.2fs | total=%5.2fs (%.2fx) | FP64 err=%.1e\n', ...
-            'gpu_plus_threadpool', t_force_g, t_vel_g, t_str_g, t_tot_g, t_tot_serial / t_tot_g, fp64_rel_err);
+            kern_gpu_ms, kern_gpu_iqr_ms, t_force_g, t_vel_g, t_str_g, t_tot_g, t_tot_g_iqr, ...
+            t_tot_serial / t_tot_g, slim_mib, fp64_rel_err, n_rep, 'VariableNames', flow_names);
+        fprintf('  %-20s | median total=%5.2fs (IQR %4.2f, %.2fx) | FP64 err=%.1e | n = %d\n', ...
+            'gpu_plus_threadpool', t_tot_g, t_tot_g_iqr, t_tot_serial / t_tot_g, fp64_rel_err, n_rep);
     end
     delete(tpool);
 end
@@ -302,6 +326,67 @@ summary = struct( ...
 fprintf('----------------------------------------------------------------\n');
 fprintf('Parallel & Flow-Field Benchmark %s in %.1f s.\n  Tables: %s\n          %s\n', ...
     tern(passed, 'PASSED', 'FAILED'), elapsed_s, par_csv, flow_csv);
+end
+
+
+function [wall_med, wall_iqr, end_pos_ref, max_diff] = time_serial_repeats( ...
+        params, Z0, T_obs_s, dt_B_s, seeds, n_rep, end_pos_ref)
+%TIME_SERIAL_REPEATS  Median and Tukey IQR of n_rep serial ensemble wall times
+n_runs = numel(seeds);
+walls = zeros(n_rep, 1);
+diffs = zeros(n_rep, 1);
+end_pos = zeros(n_runs, 3);
+for r = 1:n_rep
+    t0 = tic;
+    for k = 1:n_runs
+        end_pos(k, :) = run_one_brownian_repeat(params, Z0, T_obs_s, dt_B_s, seeds(k));
+    end
+    walls(r) = toc(t0);
+    if isempty(end_pos_ref)
+        end_pos_ref = end_pos;
+        diffs(r) = 0;
+    else
+        diffs(r) = max(vecnorm(end_pos - end_pos_ref, 2, 2));
+    end
+end
+[wall_med, wall_iqr] = median_iqr(walls);
+max_diff = max(diffs);
+end
+
+
+function row = par_row(mode, n_workers, blas, n_runs, pool_start_s, wall_s, wall_iqr_s, speedup, eff, max_diff, n_rep)
+%PAR_ROW  One parallel-scaling record.  compute_wall_s is the median.
+row = table(string(mode), n_workers, blas, n_runs, pool_start_s, wall_s, wall_iqr_s, ...
+    speedup, eff, max_diff, n_rep, 'VariableNames', ...
+    {'mode', 'n_workers', 'blas_threads_per_worker', 'n_runs', 'pool_start_s', ...
+     'compute_wall_s', 'compute_wall_iqr_s', 'speedup_vs_1w1t', 'efficiency_pct', ...
+     'max_pos_diff_L0', 'n_rep'});
+end
+
+
+function [med, iq] = median_iqr(x)
+%MEDIAN_IQR  Median and interquartile range from Tukey hinges (base MATLAB only).
+%  Same definition as cpc_performance_benchmark, so Table 4 uses one statistic.
+x = sort(x(:));
+n = numel(x);
+med = median(x);
+iq = median(x(ceil(n / 2) + 1:end)) - median(x(1:floor(n / 2)));
+end
+
+
+function [force_s, vel_s, str_s, total_s, total_iqr_s, cache_mib] = repeat_flow_pipeline(fun, n_rep)
+%REPEAT_FLOW_PIPELINE  Median stage times and median total of n_rep pipeline runs
+force = zeros(n_rep, 1);
+vel = zeros(n_rep, 1);
+str = zeros(n_rep, 1);
+cache_mib = NaN;
+for r = 1:n_rep
+    [force(r), vel(r), str(r), cache_mib] = fun();
+end
+[force_s, ~] = median_iqr(force);
+[vel_s, ~] = median_iqr(vel);
+[str_s, ~] = median_iqr(str);
+[total_s, total_iqr_s] = median_iqr(force + vel + str);
 end
 
 

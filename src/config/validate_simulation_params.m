@@ -59,6 +59,10 @@ function validate_simulation_params(cfg, logf_h)
 %  Updated: 2026-11-12 — v9.0.0: enable_pili_brown / pili_brown_orders checks
 %           (reject free_torsion; warn for curvature override / active moment /
 %           background flow / no pili / orders > 2).
+%  Updated: 2026-12-04 — N_body > 2000 warning quotes the memory of the dense
+%           body mobility block and its Cholesky factor; message text only.
+%  Updated: 2026-12-04 — warning for body-only Brownian noise on cells with
+%           appendages (no change to accepted configurations).
 
 if nargin < 2 || isempty(logf_h)
     logf_h = @(varargin) [];   % no-op fallback
@@ -154,10 +158,11 @@ elseif strcmp(geometry_mode, 'parametric')
             errs{end+1} = sprintf('N_body must be a finite scalar >= 10 (got %s).', ...
                 mat2str(cfg.N_body));
         elseif cfg.N_body > 2000
-            % P4: O(N^2) distance matrix in init_coupled_params may exhaust memory
-            warns{end+1} = sprintf(['N_body = %d > 2000: O(N^2) distance matrix in ', ...
-                'init_coupled_params may exhaust memory (~%.0f MB for the body block).'], ...
-                cfg.N_body, cfg.N_body^2 * 8 / 1e6);
+            % P4: the dense 3N x 3N body mobility block and its Cholesky factor
+            % (build_body_precomp) hold 2 * 8 * (3N)^2 bytes
+            warns{end+1} = sprintf(['N_body = %d > 2000: the dense body mobility block ', ...
+                'and its Cholesky factor need ~%.0f MB.'], ...
+                cfg.N_body, 2 * 8 * (3 * cfg.N_body)^2 / 1e6);
         end
     end
 
@@ -602,6 +607,31 @@ if isfield(cfg, 'enable_pili_brown') && ~isempty(cfg.enable_pili_brown) ...
                 errs{end+1} = 'brown_pili_rng_seeds must not collide with brown_rng_seed.';
             end
         end
+    end
+end
+
+% Body-only Brownian noise (Tier 1) on a cell with appendages.  The thermal
+% force is drawn from the instantaneous mobility, whereas bending modes faster
+% than dt_B relax within the interval, so drift and diffusion are exact only
+% for rigid bodies.
+if isfield(cfg, 'enable_brown') && ~isempty(cfg.enable_brown) && logical(cfg.enable_brown) ...
+        && ~(isfield(cfg, 'enable_pili_brown') && ~isempty(cfg.enable_pili_brown) ...
+             && logical(cfg.enable_pili_brown))
+    n_app = 0;
+    if strcmp(geometry_mode, 'custom')
+        if isfield(cfg, 'custom_geometry') && isstruct(cfg.custom_geometry) ...
+                && isfield(cfg.custom_geometry, 'pili')
+            n_app = numel(cfg.custom_geometry.pili);
+        end
+    elseif isfield(cfg, 'Pili_Matrix') && ~isempty(cfg.Pili_Matrix)
+        n_app = size(cfg.Pili_Matrix, 2);
+    end
+    if n_app > 0
+        warns{end+1} = sprintf(['Body-only Brownian noise (Tier 1) on a cell with %d appendage(s): ', ...
+            'the thermal force is drawn from the instantaneous mobility, so the realised drift and ', ...
+            'diffusion are exact only for rigid bodies and depend on dt_B relative to the bending ', ...
+            'relaxation times. Use brownian.pili_thermal (passive clamped filaments) for quantitative ', ...
+            'Brownian statistics.'], n_app);
     end
 end
 

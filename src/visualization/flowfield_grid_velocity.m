@@ -23,6 +23,7 @@ function planes = flowfield_grid_velocity(hydro, params, flow_opts, logf, silent
 %  Updated: 2026-11-13 — optional streamline spacing and length overrides
 %  Updated: 2026-11-24 — batched 3-plane FP64 GPU/BLAS3 evaluation,
 %           analytic capsule section outlines, 2x2 surface corner grids
+%  Updated: 2026-12-05 — T_{0,q} segment integrals use segment_T0_integrals.
 
 if nargin < 4 || isempty(logf), logf = @(varargin) []; end
 if nargin < 5 || isempty(silent), silent = false; end
@@ -306,7 +307,6 @@ function u_ev = evaluate_points_kernel(X_eval, X_cm, body_data, seg_data, ...
         e2_p   = seg_data.e2;
         L_r    = seg_data.L.';
         L2_r   = seg_data.L2.';
-        inv_L  = 1 ./ L_r;
         inv_L2 = 1 ./ L2_r;
         inv3L2 = inv_L2 / 3;
         v_mat  = seg_data.v;
@@ -363,7 +363,7 @@ function u_ev = evaluate_points_kernel(X_eval, X_cm, body_data, seg_data, ...
         bfx_r = gpuArray(bfx_r);   bfy_r = gpuArray(bfy_r);   bfz_r = gpuArray(bfz_r);
         if has_pili
             L_r    = gpuArray(L_r);     L2_r   = gpuArray(L2_r);
-            inv_L  = gpuArray(inv_L);   inv_L2 = gpuArray(inv_L2);  inv3L2 = gpuArray(inv3L2);
+            inv_L2 = gpuArray(inv_L2);  inv3L2 = gpuArray(inv3L2);
             v_mat  = gpuArray(v_mat);
             v1_r   = gpuArray(v1_r);    v2_r   = gpuArray(v2_r);    v3_r   = gpuArray(v3_r);
             y0_rel = gpuArray(y0_rel);
@@ -428,13 +428,13 @@ function u_ev = evaluate_points_kernel(X_eval, X_cm, body_data, seg_data, ...
             inv_R0 = 1 ./ R0;
             inv_R1 = 1 ./ R1;
             d0 = x01 .* v1_r + x02 .* v2_r + x03 .* v3_r;
-
-            H0_v = max(L_r .* R0 + d0,        1e-300);
-            H1_v = max(L_r .* R1 + d0 + L2_r, 1e-300);
+            cx = x02 .* v3_r - x03 .* v2_r;
+            cy = x03 .* v1_r - x01 .* v3_r;
+            cz = x01 .* v2_r - x02 .* v1_r;
+            d_sq = cx.^2 + cy.^2 + cz.^2 + e2_p .* L2_r;
             d0_L2 = d0 .* inv_L2;
 
-            T0m1 = log(H1_v ./ H0_v) .* inv_L;
-            T0m3 = inv_R0 ./ H0_v - inv_R1 ./ H1_v;
+            [T0m1, T0m3, T0m5, ~] = segment_T0_integrals(R0, R1, d0, L_r, L2_r, d_sq);
             T1m1 = (R1 - R0) .* inv_L2 - d0_L2 .* T0m1;
             T1m3 = (inv_R0 - inv_R1) .* inv_L2 - d0_L2 .* T0m3;
             neg_inv_R1_L2 = -inv_R1 .* inv_L2;
@@ -463,11 +463,6 @@ function u_ev = evaluate_points_kernel(X_eval, X_cm, body_data, seg_data, ...
             if has_rot
                 inv_R0_3   = inv_R0 .* inv_R0 .* inv_R0;
                 inv_R1_3   = inv_R1 .* inv_R1 .* inv_R1;
-                d_sq       = max(L2_r .* (r0_sq + e2_p) - d0.^2, e2_p .* L2_r);
-                inv_d_sq_3 = (1 / 3) ./ d_sq;
-                d1_v       = d0 + L2_r;
-
-                T0m5 = inv_d_sq_3 .* (d1_v .* inv_R1_3 - d0 .* inv_R0_3 + 2 * L2_r .* T0m3);
                 T1m5 = (inv_R0_3 - inv_R1_3) .* inv3L2 - d0_L2 .* T0m5;
 
                 Lca = L_r .* (2 * T0m3 + 3 * e2_p * T0m5);

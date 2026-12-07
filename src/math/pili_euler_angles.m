@@ -9,7 +9,8 @@ function [theta, phi, psi] = pili_euler_angles(d1, d2, d3)
 %
 %    The Walker (2020) convention is
 %      d3 = [sin(theta)*cos(phi), sin(theta)*sin(phi), cos(theta)]
-%    with frame rotation R = Rz(phi)*Ry(-theta)*Rz(psi).  Thus theta is
+%    and (d1, d2, d3) = (R*e_y, -R*e_x, R*e_z) with the active rotation
+%    R = Rz(phi)*Ry(theta)*Rz(psi) (see pili_directors).  Thus theta is
 %    the polar angle, phi is the tangent azimuth, and psi is material twist
 %    about d3.  This is not the textbook ZXZ convention.
 %
@@ -41,6 +42,7 @@ function [theta, phi, psi] = pili_euler_angles(d1, d2, d3)
 %  Created: 2026-02-06
 %  Updated: 2026-07-12
 %  Updated: 2026-11-04 — v8.7.2: comment and message-text corrections only; no behavioural change.
+%  Updated: 2026-12-04 — comment corrections only; no behavioural change.
 
 cos_theta = max(-1, min(1, d3(:, 3)));
 theta = acos(cos_theta);

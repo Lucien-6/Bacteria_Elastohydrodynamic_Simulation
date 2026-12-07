@@ -297,7 +297,9 @@ T_shapes = vertcat(shape_rows{:});
 %  Acceptance criteria & export
 %  ---------------------------------------------------------------------
 %  1. Small-deflection agreement (eta = 0.2): x_tip within 8% of local SBT
-%     (residual ~5% reflects nonlocal self-interaction & finite anchor).
+%     (the ~5% residual at N = 40 is the first-order clamped-root closure: the
+%     local code of Walker et al. shows the same residual, halving with each
+%     doubling of N; see cpc_walker_comparison).
 %  2. Strongly nonlinear large deflection achieved: tip bend > 80 deg
 %     at eta = 300.
 %  3. High-eta boundary-layer scaling: y_tip ~ eta^p matches the exact

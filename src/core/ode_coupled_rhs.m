@@ -71,6 +71,7 @@ function [dZ, flow_hydro] = ode_coupled_rhs(t, Z, params)
 %  Updated: 2026-11-04 — v8.7.2: comment and message-text corrections only; no behavioural change.
 %  Updated: 2026-11-12 — v9.0.0: Step 8e, thermal forces on the slow pilus
 %           bending modes (params.brown_pili_force); inactive unless enabled.
+%  Updated: 2026-12-04 — comment corrections only; no behavioural change.
 
 %% Extract frequently used parameters
 if ~isscalar(t) || ~isfinite(t) || any(~isfinite(Z(:)))
@@ -130,6 +131,8 @@ end
 %% Step 8: Compute elastic restoring moments (RHS)
 n_state  = 6 + 3 * sum(N_segs);
 R_global = zeros(n_state, 1);
+% Gravity acts on the body only, at X_cm (the body centre of mass), so it
+% exerts no torque; the pili are treated as neutrally buoyant.
 R_global(1:3) = -Eg * g_hat;
 
 %% Step 8a: Brownian thermal generalised force on the body (v8.5.0)

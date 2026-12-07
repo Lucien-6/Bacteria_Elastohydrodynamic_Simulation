@@ -9,10 +9,13 @@ function summary = cpc_cantilever_relaxation(varargin)
 %        tau_ref = zeta_perp * L^4 / (EI * (beta_1 * L)^4),
 %        beta_1 * L = 1.8751040684,
 %
-%    where zeta_perp = (F/U)/L is the perpendicular drag per unit length of
-%    the same straight filament translated as a rigid rod by the project RSS
-%    kernel.  The free-body bending time is reported beside the fixed-body
-%    time and is not the pass line: that mode moves the body, so it is shorter.
+%    where zeta_perp = 4*pi*mu / (log(2*L/r) - 1/2) is the slender-body
+%    perpendicular drag per unit length of a straight cylinder of radius r,
+%    the same independent coefficient as in cpc_elastica_uniform_flow.  The
+%    RSS drag of the same rod translated rigidly (zeta_perp_rss) is stored
+%    for comparison only.  The free-body bending time is reported beside the
+%    fixed-body time and is not the pass line: that mode moves the body, so
+%    it is shorter.
 %
 %    Cases: L = 2, 3, 4.5, 6 and 9 um at 10 segments per um, plus L = 3 um
 %    at 20 segments per um.  Material is the project default
@@ -35,6 +38,8 @@ function summary = cpc_cantilever_relaxation(varargin)
 %
 %  Author:  Lucien (lucien-6@qq.com)
 %  Created: 2026-11-15
+%  Updated: 2026-12-04 — reference drag from slender-body theory instead of the
+%           RSS kernel, so the check is independent of the hydrodynamic operator.
 
 ip = inputParser;
 addParameter(ip, 'OutDir', '');
@@ -59,7 +64,7 @@ end
 
 lengths_um = [2, 3, 4.5, 6, 9];
 spec = struct('length_um', num2cell(lengths_um), 'seg_per_um', num2cell(10 * ones(size(lengths_um))));
-spec(end + 1) = struct('length_um', 3, 'seg_per_um', 20); %#ok<AGROW>
+spec(end + 1) = struct('length_um', 3, 'seg_per_um', 20);
 nolog = @(varargin) [];
 beta4 = 1.8751040684039087^4;
 rows = cell(1, numel(spec));
@@ -118,11 +123,13 @@ Z0 = init_coupled_state(params, nolog);
 
 tau_fixed = slowest_bending_time(Z0, params, true);
 tau_free = slowest_bending_time(Z0, params, false);
-zeta = perpendicular_drag(length_um * 1e-6, r_pili, sqrt(2), N, mu);
-tau_ref = zeta * (length_um * 1e-6)^4 / (EI * beta4);
-row = table(length_um, seg_per_um, N, EI, zeta, tau_fixed, tau_free, tau_ref, ...
+L = length_um * 1e-6;
+zeta = 4 * pi * mu / (log(2 * L / r_pili) - 0.5);
+zeta_rss = perpendicular_drag(L, r_pili, sqrt(2), N, mu);
+tau_ref = zeta * L^4 / (EI * beta4);
+row = table(length_um, seg_per_um, N, EI, zeta, zeta_rss, tau_fixed, tau_free, tau_ref, ...
     tau_fixed / tau_ref, ...
-    'VariableNames', {'length_um', 'seg_per_um', 'N_seg', 'EI', 'zeta_perp', ...
+    'VariableNames', {'length_um', 'seg_per_um', 'N_seg', 'EI', 'zeta_perp', 'zeta_perp_rss', ...
     'tau_fixed_s', 'tau_free_s', 'tau_ref_s', 'ratio'});
 end
 

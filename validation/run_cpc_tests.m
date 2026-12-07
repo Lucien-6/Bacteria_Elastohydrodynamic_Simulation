@@ -7,7 +7,8 @@ function summary = run_cpc_tests(varargin)
 %    solves.  The motor check integrates 0.05 s and fits the signed rotor
 %    speed.  The helix and cantilever checks call the drivers in this folder.
 %    Reference kernels live in validation/reference/.
-%    No Brownian ensemble is repeated here.
+%    One short Tier-1 ensemble (a sphere, 4000 Brownian intervals) is
+%    integrated; the long Brownian ensembles of the paper are not repeated.
 %
 %    Tests
 %      sphere             sedimentation speed against Stokes' law
@@ -18,6 +19,10 @@ function summary = run_cpc_tests(varargin)
 %      sink               one 3 um filament slows sedimentation relative to the bare capsule
 %      schur_equivalence  Block Schur vs dense LU single-step RHS equivalence (< 1e-12)
 %      pili_thermal       v10.0.0 slow-mode thermal operator & balancing axial torque check
+%      ito_drift          force-realised Brownian interval reproduces the Ito drift of
+%                         Eq. (12) on a rigid sphere with an offset reference point
+%      tier1_diffusion    Tier-1 sphere trajectories: translational and rotational
+%                         diffusivity of the interval increments, 4-SE pass band
 %      end_to_end         full JSON -> validate -> run_simulation -> MAT/CSV pipeline smoke
 %      chlamy_3d_dry_run  custom spheroid + measured-gait 3-D Chlamydomonas dry-run check
 %      helix              rigid-helix thrust, torque and drag against Johnson theory
@@ -39,6 +44,8 @@ function summary = run_cpc_tests(varargin)
 %  Updated: 2026-11-24 — added v10.0.0 Block Schur, pilus thermal operator,
 %                        end-to-end pipeline, and Chlamydomonas 3-D dry-run checks.
 %  Updated: 2026-12-03 — added nonlinear elastica uniform-flow and 3-D whirling external checks.
+%  Updated: 2026-12-04 — added the antithetic Ito-drift check and the Tier-1
+%                        diffusion check.
 
 ip = inputParser;
 addParameter(ip, 'SkipExternal', false, @(x) islogical(x) || isnumeric(x));
@@ -65,6 +72,8 @@ rows{end + 1} = test_motor();
 rows{end + 1} = test_filament_sink();
 rows{end + 1} = test_schur_equivalence();
 rows{end + 1} = test_pili_thermal_operator();
+rows{end + 1} = test_ito_drift();
+rows{end + 1} = test_tier1_diffusion();
 rows{end + 1} = test_end_to_end_pipeline(root);
 rows{end + 1} = test_chlamy_3d_dry_run();
 if ~ip.Results.SkipExternal
@@ -227,6 +236,56 @@ all_ok = all(isfinite(M_joint(:))) && all(isfinite(f_body)) && all(isfinite(g_mo
 row = [result_row('pili_thermal_pattern', 'modal load pattern_resid', info.pattern_resid, 0, 1e-10); ...
        result_row('pili_thermal_twist',   'twist_row_resid',          info.twist_row_resid, 0, 1e-10); ...
        result_row('pili_thermal_sampler', 'SPD & finite sampler flag', double(all_ok), 1, 0)];
+end
+
+
+function row = test_ito_drift()
+%  Offset rigid sphere of cpc_ito_drift at dt_B = 10 ms: the antithetic mean
+%  displacement against the drift 2*D_r*d of Eq. (12).
+out = cpc_ito_drift('DtB', 0.01, 'Cases', {'offset_sphere'}, 'OutDir', '');
+row = result_row('ito_drift', 'antithetic drift vs Eq. (12)', out.table.rel_err, 0, 1e-3);
+end
+
+
+function row = test_tier1_diffusion()
+%  Tier-1 force realisation on a sphere (N = 300, no gravity): 40
+%  trajectories of 100 intervals (dt_B = 10 ms) through ode15s.  The mean
+%  squared translation and rotation per interval, divided by 6 dt_B, against
+%  kB T tr(M_TT)/3 and kB T tr(M_RR)/3 of the same discretisation.  Pass
+%  band: 4 standard errors of the mean of n chi-square(3) increments,
+%  4 sqrt(2 / (3 n)).
+C = cpc_constants();
+p = make_body(C.a_sphere, C.a_sphere, 300, 0, [], C, false, []);
+[Z0, p] = initial_state(p);
+p.body_precomp = build_body_precomp(p.body_local, p.eps_body);
+[~, D] = compute_effective_body_brownian(Z0, p);
+D_t = trace(D(1:3, 1:3)) / 3;
+D_r = trace(D(4:6, 4:6)) / 3;
+dt_B = 0.01;
+n_traj = 40;
+n_int = 100;
+rs = RandStream('mt19937ar', 'Seed', 20261204);
+opts = odeset('AbsTol', 1e-10, 'RelTol', 1e-8);
+s_t = zeros(n_traj * n_int, 1);
+s_r = zeros(n_traj * n_int, 1);
+k = 0;
+for j = 1:n_traj
+    Z = Z0;
+    for i = 1:n_int
+        p.brown_force_dimless = sample_brownian_body_force(Z, p, dt_B, rs);
+        sol = ode15s(@(t, Y) ode_coupled_rhs(t, Y, p), [0, dt_B / p.scales.T_0], Z, opts);
+        Z1 = sol.y(:, end);
+        Z1(4:7) = Z1(4:7) / norm(Z1(4:7));
+        dq = quat_multiply(Z1(4:7), [Z(4); -Z(5:7)]);
+        k = k + 1;
+        s_t(k) = sum(((Z1(1:3) - Z(1:3)) * p.scales.L_0).^2);
+        s_r(k) = (2 * atan2(norm(dq(2:4)), abs(dq(1))))^2;
+        Z = Z1;
+    end
+end
+band = 4 * sqrt(2 / (3 * k));
+row = [result_row('tier1_diffusion_t', 'Tier-1 D_t / kT tr(M_TT)/3', mean(s_t) / (6 * dt_B) / D_t, 1, band); ...
+       result_row('tier1_diffusion_r', 'Tier-1 D_r / kT tr(M_RR)/3', mean(s_r) / (6 * dt_B) / D_r, 1, band)];
 end
 
 

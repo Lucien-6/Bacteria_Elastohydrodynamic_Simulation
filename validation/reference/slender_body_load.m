@@ -1,4 +1,4 @@
-function [force_over_mu_U, torque_over_mu_U] = slender_body_load(X, U, a_cyl, origin)
+function [force_over_mu_U, torque_over_mu_U] = slender_body_load(X, U, a_cyl, origin, a_max_over_a)
 %SLENDER_BODY_LOAD  Johnson slender-body force and torque on a rigid centreline
 %
 %  Description:
@@ -11,9 +11,9 @@ function [force_over_mu_U, torque_over_mu_U] = slender_body_load(X, U, a_cyl, or
 %    segment length.
 %
 %    The prolate section vanishes at the ends.  Its maximum radius is
-%    4*a_cyl/pi, so the arc-length average equals the cylinder radius a_cyl
-%    used by the regularised segment line.  On that section the local
-%    logarithm is constant,
+%    4*a_cyl/pi by default, so the arc-length average equals the cylinder
+%    radius a_cyl used by the regularised segment line.  On that section the
+%    local logarithm is constant,
 %
 %        Lambda = 2 * log(L_contour / a_max).
 %
@@ -23,12 +23,20 @@ function [force_over_mu_U, torque_over_mu_U] = slender_body_load(X, U, a_cyl, or
 %  Syntax:
 %    [force_over_mu_U, torque_over_mu_U] = slender_body_load(X, U, a_cyl)
 %    [force_over_mu_U, torque_over_mu_U] = slender_body_load(X, U, a_cyl, origin)
+%    [force_over_mu_U, torque_over_mu_U] = slender_body_load(X, U, a_cyl, origin, a_max_over_a)
+%
+%    a_max_over_a - maximum prolate radius in units of a_cyl (default 4/pi;
+%                   1 takes the maximum radius equal to the cylinder radius)
 %
 %  Author:  Lucien (lucien-6@qq.com)
 %  Created: 2026-11-15
+%  Updated: 2026-12-04 — optional a_max_over_a for the cross-section sensitivity.
 
 if nargin < 4 || isempty(origin)
     origin = zeros(1, 3);
+end
+if nargin < 5 || isempty(a_max_over_a)
+    a_max_over_a = 4 / pi;
 end
 X = X - origin;
 dX = diff(X, 1, 1);
@@ -43,7 +51,7 @@ n_seg = size(mid, 1);
 s = [0; cumsum(ds)];
 s_mid = 0.5 * (s(1:end-1) + s(2:end));
 L_c = s(end);
-a_max = 4 * a_cyl / pi;
+a_max = a_max_over_a * a_cyl;
 lambda = 2 * log(L_c / a_max);
 
 A = zeros(3 * n_seg, 3 * n_seg);

@@ -13,7 +13,10 @@ function summary = cpc_helix_propulsive_matrix(varargin)
 %    Johnson's prolate logarithm plus the finite-part Stokeslet.  The a^2
 %    dipole of Rodenborn et al., Proc. Natl. Acad. Sci. U.S.A. 110, E338
 %    (2013), is not added on neighbour segments, because that raw dipole
-%    does not converge with segment length.  Gray-Hancock resistive-force
+%    does not converge with segment length.  The prolate section has maximum
+%    radius 4a/pi (arc-length mean radius a); the columns *_johnson_a repeat
+%    the reference with maximum radius a as a sensitivity check that is not
+%    part of the pass line.  Gray-Hancock resistive-force
 %    theory is stored as a negative control.  The naked helix is the
 %    comparison.  One body-attached repeat at the middle pitch only reports
 %    the shift and is not part of the pass line.
@@ -47,6 +50,8 @@ function summary = cpc_helix_propulsive_matrix(varargin)
 %
 %  Author:  Lucien (lucien-6@qq.com)
 %  Created: 2026-11-15
+%  Updated: 2026-12-04 — Johnson reference with maximum section radius a
+%           (sensitivity columns *_johnson_a).
 
 ip = inputParser;
 addParameter(ip, 'OutDir', '');
@@ -93,6 +98,10 @@ rows = [rows; coefficient_row(mid, n_mid, sqrt(2), true, false, NaN)];
 
 naked = rows(rows.with_body == 0 & abs(rows.beta - sqrt(2)) < 1e-12 & rows.is_production, :);
 passed = all(naked.rel_conv <= 0.02) && all(naked.rel_johnson <= 0.05);
+fprintf(['Johnson section sensitivity (max radius a instead of 4a/pi): ', ...
+    'max |rel| RSS vs SBT %.3f-%.3f -> %.3f-%.3f\n'], ...
+    min(naked.rel_johnson), max(naked.rel_johnson), ...
+    min(naked.rel_johnson_a), max(naked.rel_johnson_a));
 
 summary = struct('table', rows, 'passed', passed, 'straight_rod_ratio', straight.ratio);
 writetable(rows, fullfile(outdir, 'helix_propulsive_matrix.csv'));
@@ -163,19 +172,26 @@ eps_line = beta * geom.a_over_R;
 D_trans = project_motion(X, eps_line, 'trans', with_body);
 [F_johnson, T_johnson] = reference_motion(X, geom.a_over_R, 'rot', @slender_body_load);
 D_johnson = reference_motion(X, geom.a_over_R, 'trans', @slender_body_load);
+uniform_section = @(X, U, a) slender_body_load(X, U, a, [], 1);
+[F_johnson_a, T_johnson_a] = reference_motion(X, geom.a_over_R, 'rot', uniform_section);
+D_johnson_a = reference_motion(X, geom.a_over_R, 'trans', uniform_section);
 [F_rft, T_rft] = rft_motion(X, geom, 'rot');
 D_rft = rft_motion(X, geom, 'trans');
 rel_j = max([abs(F_rot - F_johnson) / abs(F_johnson), ...
     abs(T_rot - T_johnson) / abs(T_johnson), ...
     abs(D_trans - D_johnson) / abs(D_johnson)]);
+rel_j_a = max([abs(F_rot - F_johnson_a) / abs(F_johnson_a), ...
+    abs(T_rot - T_johnson_a) / abs(T_johnson_a), ...
+    abs(D_trans - D_johnson_a) / abs(D_johnson_a)]);
 row = table(string(geom.name), geom.lambda_over_R, geom.L_over_R, geom.a_over_R, ...
     segs_per_turn, beta, with_body, is_production, ...
     F_rot, T_rot, D_trans, F_johnson, T_johnson, D_johnson, F_rft, T_rft, D_rft, ...
-    rel_conv, rel_j, ...
+    rel_conv, rel_j, F_johnson_a, T_johnson_a, D_johnson_a, rel_j_a, ...
     'VariableNames', {'name', 'lambda_over_R', 'L_over_R', 'a_over_R', ...
     'segs_per_turn', 'beta', 'with_body', 'is_production', ...
     'F_rss', 'T_rss', 'D_rss', 'F_johnson', 'T_johnson', 'D_johnson', ...
-    'F_rft', 'T_rft', 'D_rft', 'rel_conv', 'rel_johnson'});
+    'F_rft', 'T_rft', 'D_rft', 'rel_conv', 'rel_johnson', ...
+    'F_johnson_a', 'T_johnson_a', 'D_johnson_a', 'rel_johnson_a'});
 end
 
 

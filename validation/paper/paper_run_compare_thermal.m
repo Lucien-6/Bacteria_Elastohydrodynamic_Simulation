@@ -1,4 +1,4 @@
-function [results, output_dir] = paper_run_compare_thermal(thermal_case, t_obs)
+function [results, output_dir] = paper_run_compare_thermal(thermal_case, t_obs, opts)
 %PAPER_RUN_COMPARE_THERMAL  One case of the paired four-pilus thermal comparison
 %
 %  Description:
@@ -11,26 +11,41 @@ function [results, output_dir] = paper_run_compare_thermal(thermal_case, t_obs)
 %    Geometry: example capsule, four straight 3 um pili at sites 2, 4, 8 and
 %    10 (left junction +y, left junction -y, right junction -z, right
 %    junction +z), clamped, passive.  Standard sinking densities.
-%    dt = dt_B = 0.001 s, eight BLAS threads.
+%    Output step dt = 0.001 s, Brownian interval dt_B = 0.002 s, eight BLAS
+%    threads.  For these pili the adiabatic window of the joint scheme
+%    (n_o = 2) is narrow: the slowest held bending mode relaxes in 2.3 ms and
+%    the fastest thermal mode in 9.0 ms, so dt_B = 2 ms is the value that
+%    satisfies both run-time checks of run_simulation.
 %
 %      'full'  body + pilus thermal modes   -> output/FourPili-Thermal-Full
 %      'body'  body-only thermal force      -> output/FourPili-Thermal-Body
 %    T_obs < 3 s appends '-smoke' to the case name.
 %
+%    opts (optional struct) sets .body_seed (default 20261112; the pilus
+%    seeds are body_seed + 1..4) and .case_name (default as above) for the
+%    independent realisations of paper_cyano_thermal_ensemble.
+%
 %  Syntax:
 %    paper_run_compare_thermal                 % 'full', T_obs = 10 s
 %    paper_run_compare_thermal('body', 10)
+%    paper_run_compare_thermal('full', 10, struct('body_seed', s, 'case_name', name))
 %    [results, output_dir] = paper_run_compare_thermal(...)
 %
 %  Author:  Lucien (lucien-6@qq.com)
 %  Created: 2026-11-13 (as output/compare_thermal_4pili/run_compare_thermal.m)
 %  Updated: 2026-12-04 — v10.3.0: function form under validation/paper/.
+%  Updated: 2026-12-04 — dt_B = 2 ms (was 1 ms, below half the slowest held
+%           relaxation time, which run_simulation flagged).
+%  Updated: 2026-12-05 — optional seed and case name for ensemble members.
 
 if nargin < 1 || isempty(thermal_case)
     thermal_case = 'full';
 end
 if nargin < 2 || isempty(t_obs)
     t_obs = 10;
+end
+if nargin < 3 || isempty(opts)
+    opts = struct();
 end
 thermal_case = lower(char(thermal_case));
 
@@ -47,6 +62,9 @@ addpath(proj);
 addpath(genpath(fullfile(proj, 'src')));
 
 body_seed = 20261112;
+if isfield(opts, 'body_seed') && ~isempty(opts.body_seed)
+    body_seed = opts.body_seed;
+end
 pili_seeds = body_seed + (1:4);
 
 sites = [2 4 8 10];
@@ -77,6 +95,9 @@ else
     error('paper_run_compare_thermal:BadCase', ...
         'thermal_case must be ''full'' or ''body'', got %s.', thermal_case);
 end
+if isfield(opts, 'case_name') && ~isempty(opts.case_name)
+    cfg.case_name = char(opts.case_name);
+end
 if t_obs < 3 - 1e-12
     cfg.case_name = sprintf('%s-smoke', cfg.case_name);
 end
@@ -103,7 +124,7 @@ cfg.tlim = 7200;
 cfg.dt = 1e-3;
 cfg.enable_brown = true;
 cfg.Temper = 293.15;
-cfg.dt_B = 1e-3;
+cfg.dt_B = 2e-3;
 cfg.brown_rng_seed = body_seed;
 cfg.pili_brown_orders = 2;
 cfg.preview_initial = false;

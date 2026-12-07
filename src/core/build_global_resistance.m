@@ -66,6 +66,8 @@ function [M_weighted, M_twist, M_rotlet, D_twist] = build_global_resistance(X_al
 %  Created: 2026-02-06
 %  Updated: 2026-11-04 — v8.7.2: comment and message-text corrections only; no behavioural change.
 %  Updated: 2026-11-24 — exploit 3x3 tensor symmetry, reciprocal reuse, and in-place RSS scatter.
+%  Updated: 2026-12-05 — T_{0,q} segment integrals use the cancellation-free
+%            antiderivatives in segment_T0_integrals.
 
 N_total = size(X_all, 1);
 N_body  = params.N_body;
@@ -165,36 +167,26 @@ inv_R0 = 1 ./ R0;
 inv_R1 = 1 ./ R1;
 
 d0 = x01 .* v1_r + x02 .* v2_r + x03 .* v3_r;  % x0 . v
+cx = x02 .* v3_r - x03 .* v2_r;
+cy = x03 .* v1_r - x01 .* v3_r;
+cz = x01 .* v2_r - x02 .* v1_r;
+d_sq = cx.^2 + cy.^2 + cz.^2 + e2_pili .* L2_r;
 
-%% ---- Log arguments (strictly positive for eps > 0) ----
-H0_v = max(L_r .* R0 + d0,        1e-300);
-H1_v = max(L_r .* R1 + d0 + L2_r, 1e-300);
-
-%% ---- T_{n,q} recursion: q = -1, -3  (Cortez 2018, Eq. 7) ----
-inv_L  = 1 ./ L_r;
+%% ---- T_{n,q}: cancellation-free T_{0,q}, then Cortez (2018) Eq. 7 ----
 inv_L2 = 1 ./ L2_r;
 d0_L2  = d0 .* inv_L2;                           % d0 / L^2
 
-T0m1 = log(H1_v ./ H0_v) .* inv_L;
-T0m3 = inv_R0 ./ H0_v - inv_R1 ./ H1_v;
+[T0m1, T0m3, T0m5, ~] = segment_T0_integrals(R0, R1, d0, L_r, L2_r, d_sq);
 T1m1 = (R1 - R0) .* inv_L2 - d0_L2 .* T0m1;
 T1m3 = (inv_R0 - inv_R1) .* inv_L2 - d0_L2 .* T0m3;
 neg_inv_R1_L2 = -inv_R1 .* inv_L2;
 T2m3 = neg_inv_R1_L2 + T0m1 .* inv_L2 - d0_L2 .* T1m3;
 T3m3 = neg_inv_R1_L2 + 2 * T1m1 .* inv_L2 - d0_L2 .* T2m3;
 
-%% ---- T_{n,q} recursion: q = -5  (Cortez 2018, Sec. 2.4) ----
-%  Needed for the regularised rotlet segment.
+%% ---- T_{1,-5} from the Cortez recurrence (rotlet segment) ----
 inv_R0_3 = inv_R0 .* inv_R0 .* inv_R0;
 inv_R1_3 = inv_R1 .* inv_R1 .* inv_R1;
-
-d_sq = max(L2_r .* (r0_sq + e2_pili) - d0.^2, e2_pili .* L2_r);
-inv_d_sq_3 = (1 / 3) ./ d_sq;
-
-d1_v   = d0 + L2_r;                              % x1 . v  =  x0.v + L^2
 inv3L2 = inv_L2 / 3;
-
-T0m5 = inv_d_sq_3 .* (d1_v .* inv_R1_3 - d0 .* inv_R0_3 + 2 * L2_r .* T0m3);
 T1m5 = (inv_R0_3 - inv_R1_3) .* inv3L2 - d0_L2 .* T0m5;
 
 %% ---- Stokeslet: M2 & M1 components (3x3 symmetric per pair) ----
@@ -371,31 +363,23 @@ R0 = sqrt(r0_sq + e2);
 R1 = sqrt(r1_sq + e2);
 
 d0 = x01 .* v1_r + x02 .* v2_r + x03 .* v3_r;
-d1 = d0 + L2_r;
-
-H0 = max(L_r .* R0 + d0, 1e-300);
-H1 = max(L_r .* R1 + d1, 1e-300);
+cx = x02 .* v3_r - x03 .* v2_r;
+cy = x03 .* v1_r - x01 .* v3_r;
+cz = x01 .* v2_r - x02 .* v1_r;
+d_sq = cx.^2 + cy.^2 + cz.^2 + e2 .* L2_r;
 
 inv_L2 = 1 ./ L2_r;
 d0_L2  = d0 .* inv_L2;
 
-T0m3 = 1./(R0 .* H0) - 1./(R1 .* H1);
-
-d_sq = L2_r .* (r0_sq + e2) - d0.^2;
-d_sq = max(d_sq, e2 .* L2_r);
-inv_d_sq = 1 ./ d_sq;
+[~, T0m3, T0m5, T0m7] = segment_T0_integrals(R0, R1, d0, L_r, L2_r, d_sq);
 
 R0_3 = R0.^3;
 R1_3 = R1.^3;
-T0m5 = inv_d_sq / 3 .* (d1 ./ R1_3 - d0 ./ R0_3) ...
-     + 2 * L2_r .* inv_d_sq / 3 .* T0m3;
 T1m5 = (1./R0_3 - 1./R1_3) .* (inv_L2 / 3) - d0_L2 .* T0m5;
 T2m5 = -1./(3 * R1_3 .* L2_r) + T0m3 .* (inv_L2 / 3) - d0_L2 .* T1m5;
 
 R0_5 = R0.^5;
 R1_5 = R1.^5;
-T0m7 = inv_d_sq / 5 .* (d1 ./ R1_5 - d0 ./ R0_5) ...
-     + 4 * L2_r .* inv_d_sq / 5 .* T0m5;
 T1m7 = (1./R0_5 - 1./R1_5) .* (inv_L2 / 5) - d0_L2 .* T0m7;
 T2m7 = -1./(5 * R1_5 .* L2_r) + T0m5 .* (inv_L2 / 5) - d0_L2 .* T1m7;
 

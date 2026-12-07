@@ -4,8 +4,8 @@ English | [中文](theory.zh-CN.md)
 [Back to README](../README.md)
 
 > **Author:** Shangping Lu (Lucien, [lucien-6@qq.com](mailto:lucien-6@qq.com))  
-> **Updated:** 2026-12-04  
-> **Version:** 10.3.0
+> **Updated:** 2026-12-07  
+> **Version:** 10.3.1
 
 This document describes the physical model and the numerical methods. Practical run instructions are in [`../USER_GUIDE.md`](../USER_GUIDE.md), and release history is in [`../CHANGELOG.md`](../CHANGELOG.md).
 
@@ -165,7 +165,7 @@ For a straight segment from $\mathbf{y}_0$ to $\mathbf{y}_1$, RSS evaluates the 
 + \mathbf{M}_2\mathbf{f}_1.
 ```
 
-The matrices `M1` and `M2` include exact segment integration weights. No additional trapezoidal length factor is applied to the RSS segment columns. The required `T_{n,q}` integrals are evaluated by the Cortez (2018) recurrence.
+The matrices `M1` and `M2` include exact segment integration weights. No additional trapezoidal length factor is applied to the RSS segment columns. The integrals `T_{n,q}` with \(n \ge 1\) use the Cortez (2018) recurrence. The four integrals `T_{0,q}` (\(q = -1,-3,-5,-7\)) are the same endpoint antiderivatives, written so that a target nearly on the segment axis is not formed by subtracting two cancelling terms (`segment_T0_integrals.m`).
 
 For pili, the regularization length is tied to the physical radius by a calibration factor $\beta$ (`hydro_radius_factor`):
 
@@ -303,9 +303,9 @@ Because the cell body is rigid, its self-interaction RSM mobility block \(\mathb
 \mathbf{S}_{PP} = \mathbf{M}_{PP} - \mathbf{M}_{PB}(\mathbf{M}_{BB}^{\mathrm{loc}})^{-1}\mathbf{M}_{BP}.
 ```
 
-This reduces the per-step dense LU factorization from \(O((3N_{\mathrm{body}} + 3N_{\mathrm{pili}})^3)\) to \(O((3N_{\mathrm{pili}})^3)\) while remaining algebraically equivalent to the dense assembly (machine-precision agreement modulo conditioning, verified by `validation/cpc_performance_benchmark.m`). For bare-body runs (\(M = 0\)), the precomputed \(6\times 6\) resistance matrix is rotated directly into the laboratory frame (`48.8x` faster at \(N_{\mathrm{body}}=306\)).
+This reduces the per-step dense LU factorization from \(O((3N_{\mathrm{body}} + 3N_{\mathrm{pili}})^3)\) to \(O((3N_{\mathrm{pili}})^3)\) while remaining algebraically equivalent to the dense assembly (machine-precision agreement modulo conditioning, verified by `validation/cpc_performance_benchmark.m`). For bare-body runs (\(M = 0\)), the precomputed \(6\times 6\) resistance matrix is rotated directly into the laboratory frame (`160x` faster at \(N_{\mathrm{body}}=306\)).
 
-For stiff `ode15s` Newton iterations, the dominant \(O(N_k^4)\) stiffness arises from the local Kirchhoff elastic restoring moments \(\partial \mathbf{R}/\partial \mathbf{Z}\) while the hydrodynamic resistance \(\mathrm{lin\_sys}(\mathbf{Z})\) varies smoothly at \(O(1)\). `ode_coupled_jacobian` therefore assembles and LU-factors \(\mathrm{lin\_sys}(\mathbf{Z})\) once, evaluates \(\partial \mathbf{R}/\partial (\theta,\phi,\psi)\) using stride-3 banded graph colouring for local stencils (falling back automatically to exact column-wise perturbations for non-local tip-to-root integrated `traveling_wave` moments, plus individual root columns and exact linearized motor torque–speed feedback), and computes the Jacobian via one multi-RHS back-substitution—achieving 72.5×–538.6× Jacobian speedups without altering the ODE RHS or local error control, with automatic fallback to finite-difference Jacobians if Newton fails. Across Brownian restarts, `LaggedJacobian` reuses the cached Jacobian up to `jacobian_max_age` intervals and refreshes via `ode_coupled_jacobian` on demand or after basis rotations.
+For stiff `ode15s` Newton iterations, the dominant \(O(N_k^4)\) stiffness arises from the local Kirchhoff elastic restoring moments \(\partial \mathbf{R}/\partial \mathbf{Z}\) while the hydrodynamic resistance \(\mathrm{lin\_sys}(\mathbf{Z})\) varies smoothly at \(O(1)\). `ode_coupled_jacobian` therefore assembles and LU-factors \(\mathrm{lin\_sys}(\mathbf{Z})\) once, evaluates \(\partial \mathbf{R}/\partial (\theta,\phi,\psi)\) using stride-3 banded graph colouring for local stencils (falling back automatically to exact column-wise perturbations for non-local tip-to-root integrated `traveling_wave` moments, plus individual root columns and exact linearized motor torque–speed feedback), and computes the Jacobian via one multi-RHS back-substitution—achieving 186×–618× Jacobian speedups over the full finite-difference Jacobian without altering the ODE RHS or local error control, with automatic fallback to finite-difference Jacobians if Newton fails. Across Brownian restarts, `LaggedJacobian` reuses the cached Jacobian up to `jacobian_max_age` intervals and refreshes via `ode_coupled_jacobian` on demand or after basis rotations.
 
 ## 7. Elastic Rod Moments
 
@@ -583,7 +583,18 @@ zero for \(\mathbf{M}_{TR}=0\).  Hence nothing has to be added, and, as above, a
 explicit \(k_BT\,\nabla\!\cdot\!\mathbf{M}\) correction would be double counted.
 The change of \(\mathbf{M}_{\mathrm{eff}}\) through the pili deforming under the
 thermal force during an interval is part of the coupled dynamics, not a drift
-correction.
+correction.  `validation/cpc_ito_drift.m` computes the mean displacement of one
+interval without sampling error (antithetic intervals \(\boldsymbol\eta=\pm\mathbf{e}_k\)):
+for a rigid sphere whose tracking point lies 0.5 um from its centre it
+reproduces the drift above to \(4\times10^{-4}\) at \(\Delta t_B = 50\) ms (error
+proportional to \(\Delta t_B\)); for the capsule with one 3 um pilus the
+realised mean drift is 0.048 um/s for a nearly rigid pilus and 0.060–0.087 um/s
+at the default stiffness (\(\Delta t_B\) = 50–5 ms) against 0.018 um/s from the
+formula, because it also contains the response of the pilus to the body load.
+The closed form is exact for a rigid body. On a cell with flexible
+appendages the force is drawn from the instantaneous flexible mobility,
+while the appendages relax during the interval, so the realised drift is
+neither that formula nor the drift of the rigid-shape mobility.
 
 **Scope of the Brownian approximation.**  The hydrodynamic drag of every
 pilus affects the probed 6 x 6 body mobility, but in the body-only scheme
@@ -716,15 +727,22 @@ filament they do not:
 - *Twist.*  A material-frame moment spins the segments of a bent filament
   about their own axes.  This costs almost no viscous drag and rotates the
   two curvature components in the material frame.  For the capsule with one
-  filament bent to a fifth of its thermal amplitude the free-twist modal
-  mobility is 14 to 196 times the bending relaxation rate.
+  3 um filament of the Tier-2 acceptance ensembles (\(N_{body} = 100\)), with
+  all four thermal modes bent to a fifth of their thermal amplitude, the
+  free-twist modal mobility is 12 to 277 times the bending relaxation rate
+  of the straight filament; along a thermal trajectory at 293.15 K the
+  first-order modal mobility is inflated by a median factor of about
+  \(1.5\times10^3\).
 - *Fast bending modes.*  The rest-state mode patterns mix with the fast
-  bending modes once the filament is bent.  Along a thermal trajectory of
-  the same cell at 293.15 K a probe that holds the twist only overestimates
-  the first-order modal mobility by 16 % in the median and by a factor of
-  up to 5, and the response of the time integration over 0.2 ms falls short
-  of that probe by up to 50 %.  With every non-thermal mode held the probe
-  and the integration agree within 1–3 %.
+  bending modes once the filament is bent.  Along the same thermal
+  trajectory a probe that holds the twist only overestimates the
+  first-order modal mobility by 11 % in the median and by a factor of up
+  to 3.8.  Both sets of numbers come from
+  `validation/thermal/pba_hold_ablation.m` (`output/test_pb/hold_ablation.csv`).
+  During development the response of the time integration over 0.2 ms was
+  also compared: it falls short of the twist-only probe by up to 50 %, and
+  with every non-thermal mode held the probe and the integration agree
+  within 1–3 %.
 
 Noise drawn from an inflated mobility is too weak for the dissipation the
 integration actually produces (the fluctuation–dissipation balance is
@@ -811,9 +829,11 @@ have a component along the filament, whose moment changes at first order
 when the filament deflects.  For the capsule with four filaments
 \(c = -0.31\) for the symmetric first-order mode at rest, which would shift
 the mean of that mode by 0.15 of its r.m.s. thermal amplitude at 293.15 K.
-The body coordinates do not contribute, because the load co-rotates with
-the body and its resultant is not applied.  The sampler removes the
-artefact by adding \(-k_BT\,\mathbf{c}\) to the modal forces of the interval.
+The coefficient \(\mathbf{c}\) is the derivative at fixed body pose. The
+sampler removes the spurious modal force by adding \(-k_BT\,\mathbf{c}\)
+together with the body force and torque that cancel the rigid velocity of
+that modal force, so the correction changes only the modal rates, through
+the Schur complement of \(\mathbf{M}_{joint}\).
 \(\mathbf{c}\) is evaluated at the interval start by central differences along
 the kinematic directions of the thermal modes
 (\(\mathbf{z}_{probe}\mathbf{M}_{joint}^{-1}\) using the symmetrised,
