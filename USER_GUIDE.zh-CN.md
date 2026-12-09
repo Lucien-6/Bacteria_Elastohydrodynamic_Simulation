@@ -3,8 +3,8 @@
 [English](USER_GUIDE.md) | 中文
 
 > **作者:** 陆尚平 (Lucien, [lucien-6@qq.com](mailto:lucien-6@qq.com))  
-> **版本:** 10.3.1
-> **更新日期:** 2026-12-07
+> **版本:** 10.3.2
+> **更新日期:** 2026-12-09
 
 本文档面向实际使用：如何运行仿真、如何选择配置方式、输出文件在哪里、以及如何做批量后处理。模型公式与数值方法见 [`docs/theory.zh-CN.md`](docs/theory.zh-CN.md)，版本历史见 [`CHANGELOG.md`](CHANGELOG.md)。
 
@@ -144,7 +144,9 @@ main_coupled_simulation
 脚本或参数扫描可直接调用仿真引擎：
 
 ```matlab
+addpath(genpath('src'));
 cfg = load_sim_config('configs/config_example.json');
+cfg.preview_initial = false;
 cfg.auto_confirm = true;
 [results, params, output_dir] = run_simulation(cfg);
 ```

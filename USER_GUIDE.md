@@ -3,8 +3,8 @@
 English | [中文](USER_GUIDE.zh-CN.md)
 
 > **Author:** Shangping Lu (Lucien, [lucien-6@qq.com](mailto:lucien-6@qq.com))  
-> **Version:** 10.3.1
-> **Updated:** 2026-12-07
+> **Version:** 10.3.2
+> **Updated:** 2026-12-09
 
 This guide is for running simulations, choosing the right configuration path, finding outputs, and post-processing completed cases. For model equations and derivations, see [`docs/theory.md`](docs/theory.md). For release history, see [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -152,7 +152,9 @@ The authoritative schemas are the tracked example files and the loader implement
 For scripts or sweeps, call the simulation engine directly:
 
 ```matlab
+addpath(genpath('src'));
 cfg = load_sim_config('configs/config_example.json');
+cfg.preview_initial = false;
 cfg.auto_confirm = true;
 [results, params, output_dir] = run_simulation(cfg);
 ```

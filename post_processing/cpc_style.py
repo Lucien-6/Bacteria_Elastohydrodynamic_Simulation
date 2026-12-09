@@ -106,6 +106,8 @@ def apply_cpc_style() -> None:
         "mathtext.rm": "Arial",
         "mathtext.it": "Arial:italic",
         "mathtext.bf": "Arial:bold",
+        "mathtext.bfit": "Arial:bold:italic",
+        "mathtext.sf": "Arial",
         "savefig.dpi": 600,
         "figure.dpi": 150,
         "figure.facecolor": "white",
@@ -148,6 +150,14 @@ def polish_ax(
             x=0.05 if x_margin is None else x_margin,
             y=0.07 if y_margin is None else y_margin,
         )
+
+
+def reference_line(ax: plt.Axes, value: float, axis: str = "h") -> None:
+    """Draw a subtle horizontal or vertical reference line behind plotted data."""
+    if axis == "h":
+        ax.axhline(value, color=REF, lw=0.65, zorder=0)
+    else:
+        ax.axvline(value, color=REF, lw=0.65, zorder=0)
 
 
 def marker_style(

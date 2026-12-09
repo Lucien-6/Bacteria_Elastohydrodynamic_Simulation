@@ -44,7 +44,10 @@
 %  Updated: 2026-11-24 — v10.1.0: BacEHD CPC deposit readiness, validation/save/Jacobian/HPC hardening, and zero project codeIssues.
 %  Updated: 2026-11-24 — v10.2.0: flow-field computation & animation acceleration (Block Schur forces, batched FP64 GPU/BLAS3, analytic capsule outline, parallel streamlines, slim cache).
 %  Updated: 2026-11-24 — v10.2.1: clean .mat serialisation and warning-free post-processing loads.
-%  Documentation release: 10.2.1 (2026-11-24) - see README.md / CHANGELOG.md
+%  Updated: 2026-12-04 — v10.3.0: reproduce_paper.m master entry, validation/ consolidation, publication case suite, and shared cpc_style.py.
+%  Updated: 2026-12-07 — v10.3.1: free-torsion projection, coaxial T_{0,q} antiderivatives, Tier-2 held-load compensation, and 21-check CPC suite.
+%  Updated: 2026-12-09 — v10.3.2: remove body f_comp from Tier-2 held-load drift compensation to match adiabatic Eq. (S7); sync MWE docs and figure polish.
+%  Documentation release: 10.3.2 (2026-12-09) - see README.md / CHANGELOG.md
 
 close all force;
 clear; clc;

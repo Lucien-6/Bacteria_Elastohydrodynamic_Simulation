@@ -7,7 +7,7 @@
 %    Produces a small, representative set of body point clouds and pili
 %    centerlines so that config_custom_example.json can run out of the
 %    box.  The generated geometries are intentionally compact: 200 points
-%    for the sphere, 288 points for the capsule, and 41 points per pilus
+%    for the sphere, 360 points for the capsule, and 41 points per pilus
 %    centerline, keeping the custom-geometry demo runtime short.
 %
 %    The pili centerlines are generated with a UNIFORM arc-length
@@ -20,13 +20,13 @@
 %  Outputs (written beside this script; pwd is used only if MATLAB cannot
 %  resolve mfilename('fullpath')):
 %    example_body_sphere.csv        - 200-point sphere, R = 1 um
-%    example_body_capsule.csv       - 288-point capsule (R=0.4um, L_cyl=1.7um)
+%    example_body_capsule.csv       - 360-point capsule (R=0.4um, L_cyl=1.7um)
 %    example_pilus_linear.csv       - 41-point straight pilus, 4 um long
 %    example_pilus_helix.csv        - 41-point helical pilus, 4 um long
 %
 %  Author:  Lucien (lucien-6@qq.com)
 %  Created: 2026-05-04
-%  Updated: 2026-07-12
+%  Updated: 2026-12-07
 
 close all; clear; clc;
 
@@ -47,15 +47,14 @@ write_csv(fullfile(out_dir, 'example_body_sphere.csv'), sphere_pts, ...
     'Example body: Fibonacci-lattice sphere, R = 1 um');
 
 %% --- 2) Body: capsule (cylinder + hemispheres, long axis along body-X) ---
-R_cap    = 0.4e-6;      % minor axis
-L_cyl    = 1.7e-6;      % cylinder length (half-length 0.85 um)
-N_cyl    = 180;         % lateral lattice points
-N_cap    = 60;          % per hemisphere
-nu       = sqrt(N_cyl); % aspect ratio for uniform-ish coverage
-n_theta  = round(nu * sqrt(L_cyl / R_cap));
-n_z      = max(round(N_cyl / max(n_theta, 1)), 4);
-[theta_c, z_c] = ndgrid(linspace(0, 2*pi, n_theta+1), linspace(-L_cyl/2, L_cyl/2, n_z));
-theta_c(end, :) = [];     % avoid duplicate column at 0 / 2*pi
+R_cap   = 0.4e-6;       % minor axis
+L_cyl   = 1.7e-6;       % cylinder length (half-length 0.85 um)
+n_theta = 24;           % circumferential samples per ring (24 x 10 = 240 lateral pts)
+n_z     = 10;           % axial rings along [-L_cyl/2, +L_cyl/2]
+N_cap   = 60;           % per hemisphere (2 x 60 = 120 cap pts; total = 360 pts)
+theta_v = linspace(0, 2*pi, n_theta+1);
+theta_v(end) = [];      % avoid duplicate point at 0 / 2*pi
+[theta_c, z_c] = ndgrid(theta_v, linspace(-L_cyl/2, L_cyl/2, n_z));
 cyl_x = z_c(:);
 cyl_y = R_cap * cos(theta_c(:));
 cyl_z = R_cap * sin(theta_c(:));

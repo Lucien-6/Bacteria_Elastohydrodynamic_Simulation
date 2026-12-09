@@ -242,7 +242,7 @@
     </p>
     <div class="title-meta">
       <div><b style="color:#fff;">Author</b> &nbsp; Lucien &nbsp;·&nbsp; lucien-6@qq.com</div>
-      <div><b style="color:#fff;">Version</b> &nbsp; 10.2.1 &nbsp;·&nbsp; 2026-11-24 &nbsp;·&nbsp; MIT License</div>
+      <div><b style="color:#fff;">Version</b> &nbsp; 10.3.2 &nbsp;·&nbsp; 2026-12-09 &nbsp;·&nbsp; MIT License</div>
       <div><b style="color:#fff;">Methods</b> &nbsp; RSM + RSS + Reciprocal Rotlet · Kirchhoff Rods · Block Schur · 3-Colour Jacobian · Coupled Brownian</div>
     </div>
   </div>
@@ -1052,7 +1052,7 @@
 <section>
   <div class="content">
     <span class="kicker"><span class="lang-en">Architecture</span><span class="lang-zh">架构</span></span>
-    <h2><span class="lang-en">Interactive Module Dependency Map (v10.2.1)</span><span class="lang-zh">可交互模块依赖图（v10.2.1）</span></h2>
+    <h2><span class="lang-en">Interactive Module Dependency Map (v10.3.2)</span><span class="lang-zh">可交互模块依赖图（v10.3.2）</span></h2>
     <div class="bar"></div>
     <pre class="mermaid" id="arch-mermaid">
 flowchart TD
@@ -1120,56 +1120,56 @@ flowchart TD
     <div class="bar"></div>
     <div class="cols">
       <div>
-        <h3 class="lang-en">18 Built-In + 2 External Checks (<code>cpc/run_cpc_tests</code>)</h3>
-        <h3 class="lang-zh">18 项内置 + 2 项外部检验（<code>cpc/run_cpc_tests</code>）</h3>
+        <h3 class="lang-en">21 Built-In + 4 External Checks (<code>validation/run_cpc_tests</code>)</h3>
+        <h3 class="lang-zh">21 项内置 + 4 项外部检验（<code>validation/run_cpc_tests</code>）</h3>
         <table class="lang-en">
           <tr><th>Check</th><th>Measured</th><th>Pass band</th></tr>
-          <tr><td>Stokes sphere \(V/V_{\text{Stokes}}\)</td><td>0.9984</td><td>\(1 \pm 0.01\)</td></tr>
-          <tr><td>Stokes–Einstein \(D_t, D_r\)</td><td>0.9984 / 0.9827</td><td>\(1 \pm 0.02\)</td></tr>
-          <tr><td>Capsule \(45^\circ\) speed / spin</td><td>1.0000 / \(2.8{\times}10^{-17}\)</td><td>\(10^{-6}\) / \(10^{-8}\)</td></tr>
-          <tr><td>Uniform flow advection</td><td>1.0000 (err \(6.7{\times}10^{-16}\))</td><td>\(10^{-6}\)</td></tr>
-          <tr><td>Signed motor \(\omega/\omega_{\text{analytic}}\)</td><td>0.999994</td><td>\(1 \pm 0.02\)</td></tr>
-          <tr><td>Block Schur vs dense LU</td><td>\(&lt;10^{-12}\) rel. diff</td><td>\(10^{-10}\)</td></tr>
-          <tr><td>Pilus thermal pattern / twist</td><td>\(8.9{\times}10^{-16}\) / \(5.6{\times}10^{-21}\)</td><td>\(10^{-10}\)</td></tr>
-          <tr><td>Johnson SBT helix (external)</td><td>0.70–1.58% vs SBT</td><td>\(\le 5\%\)</td></tr>
-          <tr><td>Cantilever relaxation (external)</td><td>7.0–9.0% vs local EB</td><td>\(\le 10\%\)</td></tr>
+          <tr><td>Stokes sphere \(V/V_{\text{Stokes}}\)</td><td>0.99841</td><td>\(1 \pm 0.01\)</td></tr>
+          <tr><td>Stokes–Einstein \(D_t / D_r\)</td><td>0.9984 / 0.9827</td><td>\(1 \pm 0.02\)</td></tr>
+          <tr><td>Capsule \(45^\circ\) &amp; uniform flow</td><td>1.0000 / \(\le 2.7{\times}10^{-12}\)</td><td>\(10^{-6}\) / \(10^{-5}\)</td></tr>
+          <tr><td>Signed motor \(\omega/\omega_{\text{analytic}}\)</td><td>0.99999</td><td>\(1 \pm 0.02\)</td></tr>
+          <tr><td>Block Schur vs dense LU</td><td>\(1.77{\times}10^{-12}\) rel. diff</td><td>\(\le 10^{-10}\)</td></tr>
+          <tr><td>Pilus thermal / Itô drift</td><td>\(1.01{\times}10^{-15}\) / \(8.16{\times}10^{-5}\)</td><td>\(10^{-10}\) / \(10^{-3}\)</td></tr>
+          <tr><td>Tier-1 diffusion \(D_t / D_r\)</td><td>1.028 / 0.989</td><td>\(1 \pm 0.052\) (4 SE)</td></tr>
+          <tr><td>SBT helix &amp; cantilever (ext.)</td><td>\(\le 1.58\%\) / 1.067–1.085</td><td>\(\le 5\%\) / \([0.9,1.1]\)</td></tr>
+          <tr><td>Elastica &amp; 3-D whirling (ext.)</td><td>\(90.1^\circ\), \(p=1.28\) / \(\bar{\Gamma}_c=0.869\)</td><td>pass</td></tr>
         </table>
         <table class="lang-zh">
           <tr><th>检验项</th><th>实测值</th><th>通过阈值</th></tr>
-          <tr><td>Stokes 球沉降 \(V/V_{\text{Stokes}}\)</td><td>0.9984</td><td>\(1 \pm 0.01\)</td></tr>
-          <tr><td>Stokes–Einstein \(D_t, D_r\)</td><td>0.9984 / 0.9827</td><td>\(1 \pm 0.02\)</td></tr>
-          <tr><td>胶囊 \(45^\circ\) 速度 / 自旋</td><td>1.0000 / \(2.8{\times}10^{-17}\)</td><td>\(10^{-6}\) / \(10^{-8}\)</td></tr>
-          <tr><td>均匀背景流随流</td><td>1.0000（误差 \(6.7{\times}10^{-16}\)）</td><td>\(10^{-6}\)</td></tr>
-          <tr><td>有符号马达转速比</td><td>0.999994</td><td>\(1 \pm 0.02\)</td></tr>
-          <tr><td>Block Schur vs 稠密 LU</td><td>相对差 \(&lt;10^{-12}\)</td><td>\(10^{-10}\)</td></tr>
-          <tr><td>纤毛热载荷残差 / 扭转残差</td><td>\(8.9{\times}10^{-16}\) / \(5.6{\times}10^{-21}\)</td><td>\(10^{-10}\)</td></tr>
-          <tr><td>Johnson SBT 螺旋推进（外部）</td><td>相对 SBT 0.70–1.58%</td><td>\(\le 5\%\)</td></tr>
-          <tr><td>悬臂梁弹性弛豫（外部）</td><td>相对局域 EB 7.0–9.0%</td><td>\(\le 10\%\)</td></tr>
+          <tr><td>Stokes 球沉降 \(V/V_{\text{Stokes}}\)</td><td>0.99841</td><td>\(1 \pm 0.01\)</td></tr>
+          <tr><td>Stokes–Einstein \(D_t / D_r\)</td><td>0.9984 / 0.9827</td><td>\(1 \pm 0.02\)</td></tr>
+          <tr><td>胶囊 \(45^\circ\) 与均匀流不变性</td><td>1.0000 / \(\le 2.7{\times}10^{-12}\)</td><td>\(10^{-6}\) / \(10^{-5}\)</td></tr>
+          <tr><td>有符号马达转速比</td><td>0.99999</td><td>\(1 \pm 0.02\)</td></tr>
+          <tr><td>Block Schur vs 稠密 LU</td><td>相对差 \(1.77{\times}10^{-12}\)</td><td>\(\le 10^{-10}\)</td></tr>
+          <tr><td>纤毛热载荷 / Itô 漂移</td><td>\(1.01{\times}10^{-15}\) / \(8.16{\times}10^{-5}\)</td><td>\(10^{-10}\) / \(10^{-3}\)</td></tr>
+          <tr><td>Tier-1 扩散 \(D_t / D_r\)</td><td>1.028 / 0.989</td><td>\(1 \pm 0.052\)（4 SE）</td></tr>
+          <tr><td>SBT 螺旋与悬臂梁（外部）</td><td>\(\le 1.58\%\) / 1.067–1.085</td><td>\(\le 5\%\) / \([0.9,1.1]\)</td></tr>
+          <tr><td>大变形弹性杆与三维甩动（外部）</td><td>\(90.1^\circ\)，\(p=1.28\) / \(\bar{\Gamma}_c=0.869\)</td><td>通过</td></tr>
         </table>
-        <p class="tiny muted lang-en">All 18 built-in checks (incl. full JSON pipeline &amp; 3-D <em>Chlamydomonas</em> dry-run) pass in ~22 s; 0 static <code>codeIssues</code> across all 170 <code>.m</code> files.</p>
-        <p class="tiny muted lang-zh">全部 18 项内置检验（含完整 JSON 流水线与三维<em>衣藻</em> dry-run）约 22 s 全通过；全部 170 个 <code>.m</code> 文件 0 静态 <code>codeIssues</code>。</p>
+        <p class="tiny muted lang-en">All 21 built-in checks (incl. Itô drift, Tier-1 diffusion, JSON pipeline &amp; 3-D <em>Chlamydomonas</em> dry-run) pass in 54.2 s; full paper reproduction via <code>reproduce_paper.m</code>.</p>
+        <p class="tiny muted lang-zh">全部 21 项内置检验（含 Itô 漂移、Tier-1 扩散、完整 JSON 流水线与三维<em>衣藻</em> dry-run）54.2 s 全通过；论文一键复现见 <code>reproduce_paper.m</code>。</p>
       </div>
       <div>
-        <h3 class="lang-en">v10.0 Speedups (<code>cpc_performance_benchmark</code>)</h3>
-        <h3 class="lang-zh">v10.0 加速比（<code>cpc_performance_benchmark</code>）</h3>
+        <h3 class="lang-en">v10.3.2 Speedups (<code>cpc_performance_benchmark</code>)</h3>
+        <h3 class="lang-zh">v10.3.2 加速比（<code>cpc_performance_benchmark</code>）</h3>
         <table class="lang-en">
           <tr><th>Case (\(N_B, M\))</th><th>RHS speedup</th><th>Jac speedup</th><th>Rel. diff</th></tr>
-          <tr><td>Bare capsule (306, 0)</td><td><strong>105×</strong> (0.08 ms)</td><td>34.7×</td><td>\(3.0{\times}10^{-16}\)</td></tr>
-          <tr><td>1 pilus, 30 seg (306, 1)</td><td><strong>2.1×</strong> (13.2 ms)</td><td><strong>65.9×</strong> (20.4 ms)</td><td>\(5.9{\times}10^{-13}\)</td></tr>
-          <tr><td>4 pili, 120 seg (306, 4)</td><td><strong>1.5×</strong> (30.3 ms)</td><td><strong>302×</strong> (50.8 ms)</td><td>\(3.2{\times}10^{-9}\)</td></tr>
-          <tr><td>4 pili, 120 seg (600, 4)</td><td><strong>1.5×</strong> (64.4 ms)</td><td><strong>411×</strong> (87.3 ms)</td><td>\(1.8{\times}10^{-9}\)</td></tr>
+          <tr><td>Bare capsule (306, 0)</td><td><strong>123.8×</strong> (0.052 ms)</td><td><strong>237.9×</strong> (0.22 ms)</td><td>\(3.0{\times}10^{-16}\)</td></tr>
+          <tr><td>1 pilus, 30 seg (306, 1)</td><td><strong>2.47×</strong> (5.07 ms)</td><td><strong>161.4×</strong> (7.34 ms)</td><td>\(1.3{\times}10^{-12}\)</td></tr>
+          <tr><td>4 pili, 120 seg (306, 4)</td><td><strong>1.44×</strong> (28.1 ms)</td><td><strong>428.8×</strong> (34.0 ms)</td><td>\(1.8{\times}10^{-12}\)</td></tr>
+          <tr><td>4 pili, 120 seg (600, 4)</td><td><strong>1.88×</strong> (43.9 ms)</td><td><strong>602.9×</strong> (50.1 ms)</td><td>\(1.7{\times}10^{-12}\)</td></tr>
         </table>
         <table class="lang-zh">
           <tr><th>算例 (\(N_B, M\))</th><th>RHS 加速</th><th>Jac 加速</th><th>相对误差</th></tr>
-          <tr><td>裸胶囊 (306, 0)</td><td><strong>105×</strong> (0.08 ms)</td><td>34.7×</td><td>\(3.0{\times}10^{-16}\)</td></tr>
-          <tr><td>1 纤毛 30 段 (306, 1)</td><td><strong>2.1×</strong> (13.2 ms)</td><td><strong>65.9×</strong> (20.4 ms)</td><td>\(5.9{\times}10^{-13}\)</td></tr>
-          <tr><td>4 纤毛 120 段 (306, 4)</td><td><strong>1.5×</strong> (30.3 ms)</td><td><strong>302×</strong> (50.8 ms)</td><td>\(3.2{\times}10^{-9}\)</td></tr>
-          <tr><td>4 纤毛 120 段 (600, 4)</td><td><strong>1.5×</strong> (64.4 ms)</td><td><strong>411×</strong> (87.3 ms)</td><td>\(1.8{\times}10^{-9}\)</td></tr>
+          <tr><td>裸胶囊 (306, 0)</td><td><strong>123.8×</strong> (0.052 ms)</td><td><strong>237.9×</strong> (0.22 ms)</td><td>\(3.0{\times}10^{-16}\)</td></tr>
+          <tr><td>1 纤毛 30 段 (306, 1)</td><td><strong>2.47×</strong> (5.07 ms)</td><td><strong>161.4×</strong> (7.34 ms)</td><td>\(1.3{\times}10^{-12}\)</td></tr>
+          <tr><td>4 纤毛 120 段 (306, 4)</td><td><strong>1.44×</strong> (28.1 ms)</td><td><strong>428.8×</strong> (34.0 ms)</td><td>\(1.8{\times}10^{-12}\)</td></tr>
+          <tr><td>4 纤毛 120 段 (600, 4)</td><td><strong>1.88×</strong> (43.9 ms)</td><td><strong>602.9×</strong> (50.1 ms)</td><td>\(1.7{\times}10^{-12}\)</td></tr>
         </table>
         <div class="card alt" style="margin-top:10px;">
-          <h3><span class="lang-en">End-to-end trajectories (MATLAB R2026a)</span><span class="lang-zh">端到端轨迹实测（MATLAB R2026a）</span></h3>
-          <ul class="tiny lang-en"><li><strong>Deterministic settling</strong> (0.5 s, 1 pilus): 1.92 s → <strong>0.20 s</strong> (<strong>9.4×</strong> speedup; end-pos diff \(3.4{\times}10^{-6}\)).</li><li><strong>Brownian settling</strong> (0.2 s, 1 pilus): 8.98 s → <strong>1.70 s</strong> (<strong>5.3×</strong> speedup; end-pos diff \(1.2{\times}10^{-6}\)).</li><li><strong>Flow-field kernel (v10.2):</strong> batched 3-plane FP64 GPU ~<strong>23.5×</strong> faster (diff \(2.8{\times}10^{-16}\)); thread-pool streamlines ~<strong>23×</strong> faster.</li></ul>
-          <ul class="tiny lang-zh"><li><strong>确定性沉降</strong>（0.5 s，1 纤毛）：1.92 s → <strong>0.20 s</strong>（提速 <strong>9.4×</strong>；终点差 \(3.4{\times}10^{-6}\)）。</li><li><strong>布朗沉降</strong>（0.2 s，1 纤毛）：8.98 s → <strong>1.70 s</strong>（提速 <strong>5.3×</strong>；终点差 \(1.2{\times}10^{-6}\)）。</li><li><strong>流场核（v10.2）：</strong>3 平面批量 FP64 GPU 快约 <strong>23.5×</strong>（相对差 \(2.8{\times}10^{-16}\)）；线程池并行流线快约 <strong>23×</strong>。</li></ul>
+          <h3><span class="lang-en">End-to-end &amp; parallel scaling (MATLAB R2026a, 7-rep medians)</span><span class="lang-zh">端到端与并行实测（MATLAB R2026a，7 次中位数）</span></h3>
+          <ul class="tiny lang-en"><li><strong>Deterministic settling</strong> (0.5 s, 1 pilus): 1.56 s → <strong>0.179 s</strong> (<strong>8.70×</strong> speedup; end-pos diff \(3.08{\times}10^{-6}\)).</li><li><strong>Brownian settling</strong> (0.2 s, 1 pilus): 7.59 s → <strong>1.43 s</strong> (<strong>5.31×</strong> speedup; end-pos diff \(1.37{\times}10^{-6}\)).</li><li><strong>Parallel &amp; GPU:</strong> 32-run <code>parfor</code> (1→16 workers) <strong>7.63×</strong> (115.2 → 15.1 s); 12-frame <em>E. coli</em> flow field <strong>4.34×</strong> (7.80 → 1.80 s, FP64 err \(3.01{\times}10^{-14}\)).</li></ul>
+          <ul class="tiny lang-zh"><li><strong>确定性沉降</strong>（0.5 s，1 纤毛）：1.56 s → <strong>0.179 s</strong>（提速 <strong>8.70×</strong>；终点差 \(3.08{\times}10^{-6}\)）。</li><li><strong>布朗沉降</strong>（0.2 s，1 纤毛）：7.59 s → <strong>1.43 s</strong>（提速 <strong>5.31×</strong>；终点差 \(1.37{\times}10^{-6}\)）。</li><li><strong>并行与 GPU：</strong>32 次布朗 <code>parfor</code>（1→16 核）<strong>7.63×</strong>（115.2 → 15.1 s）；12 帧大肠杆菌流场 <strong>4.34×</strong>（7.80 → 1.80 s，FP64 差 \(3.01{\times}10^{-14}\)）。</li></ul>
         </div>
       </div>
     </div>
@@ -1250,10 +1250,12 @@ main_coupled_simulation</code></pre>
         <h3><span class="lang-en">C · Programmatic</span><span class="lang-zh">C · 编程调用</span></h3>
         <p class="tiny muted lang-en">Headless engine &amp; CPC suite.</p>
         <p class="tiny muted lang-zh">无界面引擎与 CPC 验证。</p>
-        <pre><code>cfg = load_sim_config('configs/config_example.json');
-cfg.auto_confirm = true;
+        <pre><code>addpath(genpath('src'));
+cfg = load_sim_config('configs/config_example.json');
+cfg.preview_initial = false;
 [res,params,out] = run_simulation(cfg);
-addpath('cpc'); run_cpc_tests('SkipExternal',true);</code></pre>
+addpath('validation'); run_cpc_tests('SkipExternal',true);
+reproduce_paper('Stages','reviewer');</code></pre>
       </div>
     </div>
     <div class="cols" style="margin-top:8px;">
@@ -1277,7 +1279,7 @@ addpath('cpc'); run_cpc_tests('SkipExternal',true);</code></pre>
 <!-- ============ 19. OUTPUTS & ACCELERATED VISUALIZATION (v10.2) ============ -->
 <section class="compact-table">
   <div class="content">
-    <span class="kicker"><span class="lang-en">Outputs &amp; Visualization · v10.2</span><span class="lang-zh">输出与可视化 · v10.2</span></span>
+    <span class="kicker"><span class="lang-en">Outputs &amp; Visualization</span><span class="lang-zh">输出与可视化</span></span>
     <h2><span class="lang-en">Run Products &amp; Accelerated Rendering Engine</span><span class="lang-zh">运行产物与加速可视化引擎</span></h2>
     <div class="bar"></div>
     <div class="cols">
@@ -1310,9 +1312,9 @@ addpath('cpc'); run_cpc_tests('SkipExternal',true);</code></pre>
           <p class="tiny lang-zh" style="margin:.12em 0;"><code>render_motion_animation.m</code>：自动最优 16:9 排布（三维与 XZ 全局 + 等比例随动视窗）、腰部深绿滚转标记、倍速时间戳、图元一次性创建并输出分阶段耗时表。</p>
         </div>
         <div class="card alt" style="margin-top:12px;">
-          <h3><span class="lang-en">Accelerated 6-Panel Flow Field (v10.2)</span><span class="lang-zh">加速 6 面板流场引擎（v10.2）</span></h3>
-          <ul class="tiny lang-en"><li><strong>Direct Block Schur force extraction:</strong> skips two redundant \(O((3N_{\text{tot}})^3)\) dense LU solves per frame.</li><li><strong>Batched 3-plane FP64 GPU/BLAS3 kernel:</strong> <code>use_gpu='auto'</code> (~23.5× on RTX 5080, \(2.8{\times}10^{-16}\) vs CPU); exact analytical capsule cross-sections (\(\le 3.3{\times}10^{-16}\,\mu\text{m}\)).</li><li><strong>Fast 2-D streamlines + slim cache:</strong> thread-pool parallel (<code>use_parallel='auto'</code>, ~23× faster); cache cut <strong>5.2×</strong> (8.28 → <strong>1.58 MiB/frame</strong>, ~1,300 frames in 2 GiB).</li></ul>
-          <ul class="tiny lang-zh"><li><strong>Block Schur 直接提取力：</strong>每帧省去两次冗余 \(O((3N_{\text{tot}})^3)\) 稠密 LU 分解。</li><li><strong>3 平面批量 FP64 GPU/BLAS3 核：</strong><code>use_gpu='auto'</code>（RTX 5080 快约 23.5×，相对 CPU 仅 \(2.8{\times}10^{-16}\)）；精确解析胶囊截面（\(\le 3.3{\times}10^{-16}\,\mu\text{m}\)）。</li><li><strong>快速 2-D 流线与精简缓存：</strong>线程池并行（<code>use_parallel='auto'</code>，快约 23×）；缓存瘦身 <strong>5.2×</strong>（8.28 → <strong>1.58 MiB/帧</strong>，2 GiB 可存 ~1,300 帧）。</li></ul>
+          <h3><span class="lang-en">Accelerated 6-Panel Flow Field</span><span class="lang-zh">加速 6 面板流场引擎</span></h3>
+          <ul class="tiny lang-en"><li><strong>Direct Block Schur force extraction:</strong> skips two redundant \(O((3N_{\text{tot}})^3)\) dense LU solves per frame.</li><li><strong>Batched 3-plane FP64 GPU/BLAS3 kernel:</strong> <code>use_gpu='auto'</code> (<strong>4.62×</strong> on 150,750-pt <em>E. coli</em> frame, FP64 err \(3.01{\times}10^{-14}\)); exact analytical capsule cross-sections (\(\le 3.3{\times}10^{-16}\,\mu\text{m}\)).</li><li><strong>Parallel streamlines + slim cache:</strong> thread-pool parallel (<code>use_parallel='auto'</code>, <strong>4.34×</strong> full 12-frame GPU+thread pipeline); compact <strong>1.58–4.09 MiB/frame</strong> cache.</li></ul>
+          <ul class="tiny lang-zh"><li><strong>Block Schur 直接提取力：</strong>每帧省去两次冗余 \(O((3N_{\text{tot}})^3)\) 稠密 LU 分解。</li><li><strong>3 平面批量 FP64 GPU/BLAS3 核：</strong><code>use_gpu='auto'</code>（150,750 点大肠杆菌单帧 <strong>4.62×</strong>，FP64 误差 \(3.01{\times}10^{-14}\)）；精确解析胶囊截面（\(\le 3.3{\times}10^{-16}\,\mu\text{m}\)）。</li><li><strong>并行流线与精简缓存：</strong>线程池并行（<code>use_parallel='auto'</code>，12 帧 GPU+线程池全流程提速 <strong>4.34×</strong>）；精简缓存 <strong>1.58–4.09 MiB/帧</strong>。</li></ul>
         </div>
       </div>
     </div>
@@ -1334,12 +1336,12 @@ addpath('cpc'); run_cpc_tests('SkipExternal',true);</code></pre>
       </div>
       <div class="card alt">
         <h3><span class="lang-en">Why it is fast &amp; trustworthy</span><span class="lang-zh">高效与稳健保障</span></h3>
-        <ul class="small lang-en"><li>Body-frame Block Schur + 3-colour frozen-hydro Jacobian + <code>LaggedJacobian</code> deliver up to 105× RHS, 411× Jacobian &amp; 9.4× end-to-end speedups.</li><li>18 built-in + 2 external CPC checks pass (~22 s core); 0 <code>codeIssues</code> across 170 <code>.m</code> files; runtime residual/rcond diagnostics.</li><li>Unified Windows/Linux HPC engine, base-MATLAB-only, GPU/thread-accelerated 6-panel flow-field rendering &amp; clean <code>.mat</code> exports.</li></ul>
-        <ul class="small lang-zh"><li>胞体系 Block Schur + 3-着色冻结水动力 Jacobian + <code>LaggedJacobian</code> 实现最高 105× RHS、411× Jacobian 与 9.4× 端到端提速。</li><li>18 项内置 + 2 项外部 CPC 检验全通过（核心 ~22 s）；170 个 <code>.m</code> 文件 0 <code>codeIssues</code>；全程残差/条件数监控。</li><li>Windows/Linux HPC 统一引擎、纯基础 MATLAB 运行、GPU/线程池加速 6 面板流场渲染与零告警 <code>.mat</code> 导出。</li></ul>
+        <ul class="small lang-en"><li>Body-frame Block Schur + 3-colour frozen-hydro Jacobian + <code>LaggedJacobian</code> deliver up to 123.8× RHS, 602.9× Jacobian &amp; 8.70× end-to-end speedups (7.63× <code>parfor</code>; 4.34× GPU+thread flow field).</li><li>21 built-in + 4 external CPC checks pass (54.2 s core); one-command paper reproduction via <code>reproduce_paper.m</code>; runtime residual/rcond diagnostics.</li><li>Unified Windows/Linux HPC engine, base-MATLAB-only, GPU/thread-accelerated 6-panel flow-field rendering &amp; clean <code>.mat</code> exports.</li></ul>
+        <ul class="small lang-zh"><li>胞体系 Block Schur + 3-着色冻结水动力 Jacobian + <code>LaggedJacobian</code> 实现最高 123.8× RHS、602.9× Jacobian 与 8.70× 端到端提速（<code>parfor</code> 7.63×；GPU+线程池流场 4.34×）。</li><li>21 项内置 + 4 项外部 CPC 检验全通过（核心 54.2 s）；<code>reproduce_paper.m</code> 一键复现论文；全程残差/条件数监控。</li><li>Windows/Linux HPC 统一引擎、纯基础 MATLAB 运行、GPU/线程池加速 6 面板流场渲染与零告警 <code>.mat</code> 导出。</li></ul>
       </div>
     </div>
-    <p class="tiny muted lang-en" style="margin:.32em 0 .1em 0;">Docs: <code>README.md</code> · <code>USER_GUIDE.md</code> · <code>docs/theory.md</code> · <code>cpc/PROGRAM_SUMMARY.md</code> · <code>chlamydomonas/README.md</code> · <code>CHANGELOG.md</code>.</p>
-    <p class="tiny muted lang-zh" style="margin:.32em 0 .1em 0;">文档：<code>README.md</code> · <code>USER_GUIDE.md</code> · <code>docs/theory.md</code> · <code>cpc/PROGRAM_SUMMARY.md</code> · <code>chlamydomonas/README.md</code> · <code>CHANGELOG.md</code>。</p>
+    <p class="tiny muted lang-en" style="margin:.32em 0 .1em 0;">Docs: <code>README.md</code> · <code>USER_GUIDE.md</code> · <code>docs/theory.md</code> · <code>validation/PROGRAM_SUMMARY.md</code> · <code>validation/README.md</code> · <code>chlamydomonas/README.md</code> · <code>CHANGELOG.md</code>.</p>
+    <p class="tiny muted lang-zh" style="margin:.32em 0 .1em 0;">文档：<code>README.md</code> · <code>USER_GUIDE.md</code> · <code>docs/theory.md</code> · <code>validation/PROGRAM_SUMMARY.md</code> · <code>validation/README.md</code> · <code>chlamydomonas/README.md</code> · <code>CHANGELOG.md</code>。</p>
     <div class="refs">
       <h3 class="refs-title"><span class="lang-en">References</span><span class="lang-zh">参考文献</span></h3>
       <ol class="tiny muted">
@@ -1351,7 +1353,7 @@ addpath('cpc'); run_cpc_tests('SkipExternal',true);</code></pre>
       </ol>
     </div>
   </div>
-  <div class="footer"><b>BacEHD — Bacteria Elastohydrodynamic Simulation</b> · v10.2.1 (2026-11-24)</div>
+  <div class="footer"><b>BacEHD — Bacteria Elastohydrodynamic Simulation</b> · v10.3.2 (2026-12-09)</div>
 </section>
 
 <!-- ============ 22. THANK YOU ============ -->
@@ -1360,7 +1362,7 @@ addpath('cpc'); run_cpc_tests('SkipExternal',true);</code></pre>
     <span class="kicker"><span class="lang-en">Thank You</span><span class="lang-zh">谢谢</span></span>
     <h1 style="font-size:1.85em;"><span class="lang-en">Questions &amp; Discussion</span><span class="lang-zh">提问与讨论</span></h1>
     <div class="bar" style="margin-left:auto;margin-right:auto;"></div>
-    <p class="muted" style="font-size:.68em;">BacEHD &nbsp;·&nbsp; Lucien &nbsp;·&nbsp; lucien-6@qq.com &nbsp;·&nbsp; Version 10.2.1 (2026-11-24)</p>
+    <p class="muted" style="font-size:.68em;">BacEHD &nbsp;·&nbsp; Lucien &nbsp;·&nbsp; lucien-6@qq.com &nbsp;·&nbsp; Version 10.3.2 (2026-12-09)</p>
   </div>
 </section>
 
@@ -1418,14 +1420,14 @@ addpath('cpc'); run_cpc_tests('SkipExternal',true);</code></pre>
       en:'Coupled ODE right-hand side. Assembles R (gravity, 2nd-order elastic + active moments, background flow, body &amp; pilus thermal loads), solves self-consistent linear motor torques, applies root BCs, solves L·z_dot = R, and packs dZ/dt.',
       zh:'耦合 ODE 右端函数。组装 R（重力、二阶弹性与主动力矩、背景流、胞体与纤毛热载荷），求解自洽线性马达力矩，施加根部边界条件，求解 L·z_dot = R 并打包 dZ/dt。' },
     JAC: { t:'src/core/ode_coupled_jacobian.m + src/core/LaggedJacobian.m',
-      en:'v10.0 frozen-hydrodynamics 3-colour Jacobian (66×–411× faster than dense FD) using stride-3 banded perturbation + exact linearised motor feedback, wrapped by <code>LaggedJacobian</code> across Brownian restarts with automatic FD fallback.',
-      zh:'v10.0 冻结水动力 3-着色 Jacobian（比稠密差分快 66×–411×），通过跨步 3-着色扰动与精确线性化马达反馈计算，并由 <code>LaggedJacobian</code> 在布朗重启间复用，失败自动回退精确差分。' },
+      en:'Frozen-hydrodynamics 3-colour Jacobian (161×–603× faster than full dense FD) using stride-3 banded perturbation + exact linearised motor feedback, wrapped by <code>LaggedJacobian</code> across Brownian restarts with automatic FD fallback.',
+      zh:'冻结水动力 3-着色 Jacobian（比完整稠密差分快 161×–603×），通过跨步 3-着色扰动与精确线性化马达反馈计算，并由 <code>LaggedJacobian</code> 在布朗重启间复用，失败自动回退精确差分。' },
     BROWN: { t:'src/physics/compute_effective_{body,coupled}_brownian.m + init_pili_brownian_modes.m',
-      en:'Body-only 6-DOF effective mobility &amp; force realisation (implicit Itô drift, no root kink), plus optional v9–10 slow pilus bending mode thermalisation with constrained-probe centreline force, balancing axial torque density (<code>brown_pili_tau</code>), and O(N_k) held-load drift compensation.',
-      zh:'仅胞体 6 自由度有效迁移率与热力实现（隐式 Itô 漂移、无根部折点），以及可选 v9–10 纤毛慢弯曲模态热化：约束探测中心线力 + 平衡轴向力矩密度（<code>brown_pili_tau</code>）+ O(N_k) 保持载荷漂移补偿。' },
+      en:'Body-only 6-DOF effective mobility &amp; force realisation (implicit Itô drift, no root kink), plus optional slow pilus bending mode thermalisation with constrained-probe centreline force, balancing axial torque density (<code>brown_pili_tau</code>), and adiabatic held-load drift compensation [0_6; -k_B T c] (v10.3.2).',
+      zh:'仅胞体 6 自由度有效迁移率与热力实现（隐式 Itô 漂移、无根部折点），以及可选纤毛慢弯曲模态热化：约束探测中心线力 + 平衡轴向力矩密度（<code>brown_pili_tau</code>）+ 绝热保持载荷漂移补偿 [0_6; -k_B T c]（v10.3.2）。' },
     FLOW: { t:'src/visualization/render_flowfield_engine.m + flowfield_grid_velocity.m',
-      en:'v10.2 accelerated 6-panel 3-D/2-D flow-field engine: Block Schur force extraction, batched 3-plane FP64 GPU/BLAS3 velocity kernel (~23.5× GPU), exact analytic capsule sections, thread-pool parallel streamlines (~23×), and slim 1.58 MiB/frame cache.',
-      zh:'v10.2 加速 6 面板 3-D/2-D 流场引擎：Block Schur 直接提力、3 平面批量 FP64 GPU/BLAS3 速度核（GPU 快约 23.5×）、精确解析胶囊截面、线程池并行流线（快约 23×）与 1.58 MiB/帧精简缓存。' },
+      en:'Accelerated 6-panel 3-D/2-D flow-field engine: Block Schur force extraction, batched 3-plane FP64 GPU/BLAS3 velocity kernel (4.62× on 150,750-pt E. coli frame; 4.34× across full 12-frame GPU+thread pipeline), exact analytic capsule sections, and slim 1.58–4.09 MiB/frame cache.',
+      zh:'加速 6 面板 3-D/2-D 流场引擎：Block Schur 直接提力、3 平面批量 FP64 GPU/BLAS3 速度核（150,750 点大肠杆菌单帧 4.62×、12 帧 GPU+线程池全流程 4.34×）、精确解析胶囊截面与 1.58–4.09 MiB/帧精简缓存。' },
     OUT: { t:'Run products & post-processing',
       en:'Exports <code>simulation_results.mat</code>, <code>timeseries.csv</code>, <code>config.json</code>, summary &amp; 6-panel flow-field figures (PNG/PDF/HTML), 4-panel motion &amp; flow-field MP4/AVI videos, <code>simulation.log</code>, and 10 s <code>progress.txt</code> heartbeats.',
       zh:'导出 <code>simulation_results.mat</code>、<code>timeseries.csv</code>、<code>config.json</code>、汇总图与 6 面板流场图（PNG/PDF/HTML）、4 面板运动与流场 MP4/AVI 视频、<code>simulation.log</code> 与 10 s <code>progress.txt</code> 心跳。' },
@@ -1448,11 +1450,11 @@ addpath('cpc'); run_cpc_tests('SkipExternal',true);</code></pre>
       en:'Maps state Z to lab-frame body points, vectorized pilus coordinates (<code>pili_spatial_coords</code>), segment directors (<code>pili_directors</code>), and batched <code>pagesvd</code> nodal directors.',
       zh:'将状态 Z 映射为实验室系胞体点、向量化纤毛节点（<code>pili_spatial_coords</code>）、段 director（<code>pili_directors</code>）与批量 <code>pagesvd</code> 节点标架。' },
     BGR: { t:'src/core/build_pili_mobility_blocks.m + src/core/build_global_resistance.m',
-      en:'Computes body-frame non-BB RSM/RSS blocks (M_PB, M_BP, M_PP), non-local segment-integral M_twist, and weighted-reciprocal rotlet blocks C_fwd/C_rev via vectorized Cortez recurrences.',
-      zh:'利用向量化 Cortez 递推计算胞体系非 BB 块（M_PB、M_BP、M_PP）、非局域段积分 M_twist 与加权互易 rotlet 块 C_fwd/C_rev。' },
+      en:'Computes body-frame non-BB RSM/RSS blocks (M_PB, M_BP, M_PP), non-local segment-integral M_twist, and weighted-reciprocal rotlet blocks C_fwd/C_rev via cancellation-free coaxial T_{0,q} antiderivatives (v10.3.1) and vectorized Cortez recurrences.',
+      zh:'利用无相消共轴 T_{0,q} 端点原函数（v10.3.1）与向量化 Cortez 递推计算胞体系非 BB 块（M_PB、M_BP、M_PP）、非局域段积分 M_twist 与加权互易 rotlet 块 C_fwd/C_rev。' },
     BFB: { t:'src/core/build_force_balance.m',
-      en:'Builds the global force/moment balance matrix B (split from assembly in v9.0), including both Stokeslet moments and line-integrated net rotlet torques (sum r×f + sum L_s m_s) and per-pilus l_k^3 Kirchhoff rows.',
-      zh:'构建全局力与力矩平衡矩阵 B（v9.0 起独立拆分），同时包含 Stokeslet 力矩与线积分净 rotlet 力矩（sum r×f + sum L_s m_s）以及逐纤毛 l_k^3 Kirchhoff 行。' }
+      en:'Builds the global force/moment balance matrix B, including Stokeslet moments, line-integrated net rotlet torques (sum r×f + sum L_s m_s), first-segment-tangent free-torsion motor projection (v10.3.1), and per-pilus l_k^3 Kirchhoff rows.',
+      zh:'构建全局力与力矩平衡矩阵 B，同时包含 Stokeslet 力矩、线积分净 rotlet 力矩（sum r×f + sum L_s m_s）、与马达轴一致的首段切向自由扭转投影（v10.3.1）以及逐纤毛 l_k^3 Kirchhoff 行。' }
   };
   var toastTimer = null;
   window.mmNode = function(key){

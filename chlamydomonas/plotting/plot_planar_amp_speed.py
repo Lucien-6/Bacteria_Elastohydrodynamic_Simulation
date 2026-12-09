@@ -22,20 +22,20 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "post_processing"))
 
-from plot_nature_figures import (  # noqa: E402
+from cpc_style import (  # noqa: E402
     BLUE,
+    MM,
     VERMILION,
     W90,
-    apply_style,
-    polish,
+    apply_cpc_style,
+    polish_ax,
     reference_line,
-    save_figure,
+    save_cpc_figure,
 )
 
 SUMMARY = ROOT / "output" / "Chlamy-Planar-AmpRatio" / "amp_ratio_summary.csv"
 FIGURE = ROOT / "output" / "Chlamy-Planar-AmpRatio" / "figures" / "amp_ratio_forward_speed"
 RATIOS = np.arange(1.0, 5.0 + 1e-9, 0.5)
-MM = 1.0 / 25.4
 
 
 def load_summary(path: Path) -> pd.DataFrame:
@@ -78,7 +78,7 @@ def load_summary(path: Path) -> pd.DataFrame:
 def plot_amp_speed(table: pd.DataFrame) -> plt.Figure:
     """Draw the amplitude curve at 90 mm column width.
 
-    Greek symbols use the Arial italic mathtext set up by ``apply_style``.
+    Greek symbols use the Arial italic mathtext set up by ``apply_cpc_style``.
     """
     amp_ratio = table["amp_ratio"].to_numpy(dtype=float)
     speed = table["U_norm"].to_numpy(dtype=float)
@@ -87,7 +87,7 @@ def plot_amp_speed(table: pd.DataFrame) -> plt.Figure:
     )
     flagged = flagged & np.isfinite(speed)
 
-    apply_style()
+    apply_cpc_style()
     fig, ax = plt.subplots(figsize=(W90, 68 * MM), layout="constrained")
     reference_line(ax, 1.0)
     ax.plot(amp_ratio, speed, color=BLUE, lw=0.9, zorder=2)
@@ -122,7 +122,7 @@ def plot_amp_speed(table: pd.DataFrame) -> plt.Figure:
         )
     ax.set_xlabel(r"Amplitude ratio $\alpha_1/\alpha_2$")
     ax.set_ylabel(r"Normalized forward speed $U/U_{0}$")
-    polish(ax)
+    polish_ax(ax)
     ax.set_xlim(0.8, 5.2)
     ax.set_xticks([1, 2, 3, 4, 5])
     ax.set_xticks([1.5, 2.5, 3.5, 4.5], minor=True)
@@ -139,7 +139,7 @@ def main() -> None:
     """Plot the sweep summary to PDF and 600 dpi PNG."""
     table = load_summary(SUMMARY)
     fig = plot_amp_speed(table)
-    save_figure(fig, FIGURE)
+    save_cpc_figure(fig, [FIGURE.with_suffix(".pdf"), FIGURE.with_suffix(".png")])
     plt.close(fig)
     print(f"Wrote {FIGURE.with_suffix('.pdf')}")
     print(f"Wrote {FIGURE.with_suffix('.png')}")

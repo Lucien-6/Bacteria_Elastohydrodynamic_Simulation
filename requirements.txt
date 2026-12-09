@@ -1,6 +1,6 @@
 # BacEHD (Bacteria Elastohydrodynamic Simulation) — Runtime Requirements
 #
-# Release: 10.3.0 (2026-12-04)
+# Release: 10.3.2 (2026-12-09)
 # Authors: Shangping Lu (Lucien, lucien-6@qq.com), Kun Zhao (kzhao@uestc.edu.cn)
 # Repository: https://github.com/Lucien-6/Bacteria_Elastohydrodynamic_Simulation
 # License: MIT (see LICENSE)

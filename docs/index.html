@@ -2,7 +2,7 @@
 <html lang="en" class="scroll-smooth">
 <head>
 <meta charset="UTF-8">
-<meta name="description" content="BacEHD (Bacteria Elastohydrodynamic Simulation) v10.2.1 (MATLAB): weighted-reciprocal RSM+RSS Stokes flow, body-frame Block Schur & frozen-hydrodynamics 3-colour Jacobian acceleration, second-order Kirchhoff curvature stencil, signed motor torque-speed law, body-only & pilus thermal fluctuations with balancing axial torque density and unequal-length time-scale mode selection, expanded 18-check CPC validation & performance benchmark suite, GPU/thread-pool accelerated 2-D in-plane flow-field streamlines, JSON config, and unified Linux HPC execution.">
+<meta name="description" content="BacEHD (Bacteria Elastohydrodynamic Simulation) v10.3.2 (MATLAB): weighted-reciprocal RSM+RSS Stokes flow with coaxial T_{0,q} antiderivatives, body-frame Block Schur & frozen-hydrodynamics 3-colour Jacobian acceleration, second-order Kirchhoff curvature stencil, signed motor torque-speed law, body-only & pilus thermal fluctuations with balancing axial torque density and held-load compensation, 21-check built-in + 4 external CPC validation & performance benchmark suite, one-command paper reproduction (reproduce_paper.m), GPU/thread-pool accelerated 2-D in-plane flow-field streamlines, JSON config, and unified Linux HPC execution.">
 <title>Bacteria Elastohydrodynamic Simulation</title>
 
 <!-- Tailwind CSS -->
@@ -195,7 +195,7 @@ tailwind.config = {
       </div>
       <div>
         <h2 class="text-white font-bold text-base leading-tight">Bacteria Elastohydrodynamic Simulation</h2>
-        <p class="text-[11px] text-teal-400 mt-0.5 font-semibold tracking-wide">v10.2.1 &middot; 2026-11-24</p>
+        <p class="text-[11px] text-teal-400 mt-0.5 font-semibold tracking-wide">v10.3.2 &middot; 2026-12-09</p>
       </div>
     </div>
   </div>
@@ -256,7 +256,7 @@ tailwind.config = {
   <div class="relative max-w-4xl mx-auto text-center">
     <div class="inline-flex items-center gap-2 bg-teal-600/20 backdrop-blur-sm border border-teal-400/40 text-teal-200 text-xs font-semibold px-4 py-1.5 rounded-full mb-7 tracking-widest uppercase">
       <span class="w-1.5 h-1.5 rounded-full bg-teal-300 animate-pulse"></span>
-      Version 10.2.1 &bull; 2026-11-24
+      Version 10.3.2 &bull; 2026-12-09
     </div>
     <h1 class="text-4xl md:text-6xl font-extrabold leading-[1.08] tracking-tight mb-5">
       <span class="en">Bacteria<br><span class="bg-gradient-to-r from-teal-300 to-emerald-200 bg-clip-text text-transparent">Elastohydrodynamic Simulation</span></span>
@@ -542,6 +542,36 @@ tailwind.config = {
     </p>
     <div class="grid md:grid-cols-2 gap-6">
       <div class="md:col-span-2 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/50 dark:bg-teal-950/20 p-6">
+        <p class="text-xs font-bold text-teal-700 dark:text-teal-400 uppercase tracking-wide mb-2">v10.3.2 &mdash; 2026-12-09</p>
+        <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-2">
+          <span class="en">Tier-2 adiabatic held-load alignment, updated benchmarks &amp; publication-figure polish</span><span class="zh">Tier-2 绝热保持载荷公式对齐、基准重测与论文配图精修</span>
+        </h3>
+        <ul class="text-sm text-gray-600 dark:text-gray-400 space-y-2 list-disc list-inside">
+          <li><span class="en">Tier-2 held-load drift alignment (<code>sample_brownian_coupled_force.m</code>): removed the extra body compensation <code>f_comp</code> so the deterministic drift vector is exact adiabatic \([\mathbf{0}_6;\,-k_BT\,\mathbf{c}]\), restoring 100% code&ndash;theory consistency; all 21 built-in + 4 external CPC checks pass (short ensembles within \(1.5\,\mathrm{SE}\) of equipartition; 12&times;10 s 4-pilus ensemble leaves second-order modes \(3.4\%\) below equipartition).</span><span class="zh">Tier-2 保持载荷漂移对齐（<code>sample_brownian_coupled_force.m</code>）：移除多余胞体补偿项 <code>f_comp</code>，使确定性漂移向量严格为绝热形式 \([\mathbf{0}_6;\,-k_BT\,\mathbf{c}]\)，实现代码与理论推导完全一致；全部 21 项内置 + 4 项外部 CPC 检验通过（短系综在能量均分 \(1.5\,\mathrm{SE}\) 内，12 组 10 s 四纤毛系综二阶模态偏低 \(3.4\%\)）。</span></li>
+          <li><span class="en">Refreshed v10.3.2 operator &amp; end-to-end benchmarks (up to 123.8&times; RHS / 602.9&times; Jacobian / 8.70&times; deterministic and 5.31&times; Brownian end-to-end), protected externally authored Fig.&nbsp;1 in <code>plot_cpc_paper_figures.py</code>, polished figure annotations, and synced programmatic MWEs with <code>addpath(genpath('src'))</code> and <code>cfg.preview_initial = false</code>.</span><span class="zh">刷新 v10.3.2 算子与端到端基准（最高 123.8&times; RHS / 602.9&times; 雅可比 / 8.70&times; 确定性与 5.31&times; 布朗端到端），在 <code>plot_cpc_paper_figures.py</code> 中默认跳过外部绘制的 Fig.&nbsp;1 防止误覆盖，优化论文图标细节，并统一编程最小示例补充 <code>addpath(genpath('src'))</code> 与 <code>cfg.preview_initial = false</code>。</span></li>
+        </ul>
+      </div>
+      <div class="md:col-span-2 rounded-xl border border-gray-200 dark:border-navy-700 bg-gray-50/50 dark:bg-navy-950/20 p-6">
+        <p class="text-xs font-bold text-teal-700 dark:text-teal-400 uppercase tracking-wide mb-2">v10.3.1 &mdash; 2026-12-07</p>
+        <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-2">
+          <span class="en">Free-torsion axis, coaxial segment integrals, Tier-2 held-load compensation &amp; expanded 21-check CPC verification</span><span class="zh">自由扭转轴投影、共轴线段积分、Tier-2 保持载荷补偿与 21 项 CPC 自动化验证</span>
+        </h3>
+        <ul class="text-sm text-gray-600 dark:text-gray-400 space-y-2 list-disc list-inside">
+          <li><span class="en">Core physics &amp; quadrature refinements: free-torsion root axial-moment projection onto the first-segment motor axis (<code>build_force_balance.m</code>); cancellation-free endpoint antiderivatives for near-axis coaxial segment integrals \(T_{0,q}\) (<code>segment_T0_integrals.m</code>); rigid-velocity-cancelling body compensation paired with the Tier-2 modal held-load force \(-k_BT\mathbf{c}\) (<code>sample_brownian_coupled_force.m</code>).</span><span class="zh">核心物理与积分精修：自由扭转根部轴向力矩改为投影到与马达律一致的首段切向（<code>build_force_balance.m</code>）；近轴共轴线段积分 \(T_{0,q}\) 改用无相消端点原函数（<code>segment_T0_integrals.m</code>）；Tier-2 模态保持载荷 \(-k_BT\mathbf{c}\) 补配抵消刚体速度的胞体补偿力（<code>sample_brownian_coupled_force.m</code>）。</span></li>
+          <li><span class="en">Expanded verification &amp; full benchmarks: 21 built-in + 4 external checks in <code>validation/run_cpc_tests.m</code> (adding antithetic It&ocirc; drift <code>cpc_ito_drift.m</code> / <code>cpc_tier2_drift.m</code> and 4000-interval Tier-1 diffusion checks), same-problem Walker et al. (2020) comparison (<code>cpc_walker_comparison.m</code>), shape-averaged FDT reference, Tier-2 hold ablation, <em>E. coli</em> resolution sweep, and full-FD 7-repeat timings (up to 159.9&times; RHS / 617.6&times; Jacobian / 10.1&times; end-to-end; 7.63&times; 16-worker <code>parfor</code>; 4.34&times; GPU+thread 12-frame flow field).</span><span class="zh">验证与性能基准全面升级：<code>validation/run_cpc_tests.m</code> 扩充至 21 项内置 + 4 项外部检验（新增对偶 It&ocirc; 漂移 <code>cpc_ito_drift.m</code> / <code>cpc_tier2_drift.m</code> 与 4000 步 Tier-1 扩散验证），新增与 Walker et al. (2020) 代码同题比对（<code>cpc_walker_comparison.m</code>）、构型平均 FDT 参考、Tier-2 固定模态消融、<em>E. coli</em> 分辨率收敛检验及完整差分 7 次重复基准（最高 159.9&times; RHS / 617.6&times; 雅可比 / 10.1&times; 端到端；16 核 <code>parfor</code> 7.63&times;；12 帧 GPU+线程池流场 4.34&times;）。</span></li>
+        </ul>
+      </div>
+      <div class="md:col-span-2 rounded-xl border border-gray-200 dark:border-navy-700 bg-gray-50/50 dark:bg-navy-950/20 p-6">
+        <p class="text-xs font-bold text-teal-700 dark:text-teal-400 uppercase tracking-wide mb-2">v10.3.0 &mdash; 2026-12-04</p>
+        <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-2">
+          <span class="en">One-command paper reproduction (<code>reproduce_paper.m</code>), <code>validation/</code> consolidation &amp; shared <code>cpc_style.py</code></span><span class="zh">论文一键复现入口（<code>reproduce_paper.m</code>）、<code>validation/</code> 目录整合与共享 <code>cpc_style.py</code></span>
+        </h3>
+        <ul class="text-sm text-gray-600 dark:text-gray-400 space-y-2 list-disc list-inside">
+          <li><span class="en">Added resumable master driver <code>reproduce_paper.m</code> (with <code>DryRun</code>, <code>Stages</code>, <code>Workers</code>, <code>SkipFDT</code>) and brought the entire publication case suite (<code>validation/paper/</code>), pilus-thermal acceptance ensembles (<code>validation/thermal/</code>), planar <em>Chlamydomonas</em> phase/amplitude sweeps, and unified figure style (<code>post_processing/cpc_style.py</code>) under version control.</span><span class="zh">新增可断点续跑的总控复现入口 <code>reproduce_paper.m</code>（支持 <code>DryRun</code>、<code>Stages</code>、<code>Workers</code>、<code>SkipFDT</code>），并将论文算例套件（<code>validation/paper/</code>）、纤毛热验收系综（<code>validation/thermal/</code>）、平面衣藻相位/幅值扫描及统一绘图样式（<code>post_processing/cpc_style.py</code>）全部纳入版本控制。</span></li>
+          <li><span class="en">Merged <code>cpc/</code> into <code>validation/</code> (<code>validation/run_cpc_tests.m</code>, <code>validation/PROGRAM_SUMMARY.md</code>, <code>validation/reference/</code>) and added two nonlinear literature benchmarks: uniform-flow elastica (<code>cpc_elastica_uniform_flow.m</code>) and 3-D twirling-to-whirling buckling (<code>cpc_whirling_instability.m</code>), plus mixed-regularisation reciprocity audit (<code>cpc_reciprocity_audit.m</code>).</span><span class="zh">将原 <code>cpc/</code> 整合至 <code>validation/</code>（<code>validation/run_cpc_tests.m</code>、<code>validation/PROGRAM_SUMMARY.md</code>、<code>validation/reference/</code>），并新增两项非线性文献基准：均匀流大变形弹性杆（<code>cpc_elastica_uniform_flow.m</code>）与三维扭转–甩动屈曲（<code>cpc_whirling_instability.m</code>），以及混合正则化互易性审计（<code>cpc_reciprocity_audit.m</code>）。</span></li>
+        </ul>
+      </div>
+      <div class="md:col-span-2 rounded-xl border border-gray-200 dark:border-navy-700 bg-gray-50/50 dark:bg-navy-950/20 p-6">
         <p class="text-xs font-bold text-teal-700 dark:text-teal-400 uppercase tracking-wide mb-2">v10.2.1 &mdash; 2026-11-24</p>
         <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-2">
           <span class="en">Clean <code>.mat</code> serialisation &amp; warning-free post-processing loads</span><span class="zh">无警告 <code>.mat</code> 序列化与后处理历史文件兼容加载</span>
@@ -1515,7 +1545,8 @@ graph TD
       <div class="collapsible-body px-5 pb-5">
         <pre class="text-xs text-gray-600 dark:text-gray-400 font-mono leading-relaxed whitespace-pre">Bacteria Elastohydrodynamic Simulation/
 ├── main_coupled_simulation.m              % Entry point
-├── run_simulation.m                       % Core simulation engine
+├── run_simulation.m                       % Unified simulation engine (Windows & Linux HPC)
+├── reproduce_paper.m                      % One-command CPC paper reproduction (10.3.0+)
 ├── src/
 │   ├── config/
 │   │   ├── init_coupled_params.m          % Parameter initialisation
@@ -1594,8 +1625,28 @@ graph TD
 │   ├── batch_run_from_json.m
 │   └── batch_repeat_brownian.m
 ├── post_processing/
+│   ├── cpc_style.py                       % Shared Elsevier CPC figure style (10.3.0+)
+│   ├── plot_nature_figures.py             % Core verification & FDT paper figures
+│   ├── plot_cpc_external_checks.py        % External benchmark figures
+│   ├── plot_cpc_paper_figures.py          % Performance & application figures
 │   ├── postprocess_cases.m                % Batch post-processing → Excel
-│   └── render_animation_from_results.m    % Re-render animation from saved results
+│   ├── render_animation_from_results.m    % Re-render animation from saved results
+│   └── render_flowfield_from_results.m    % Re-render GPU/thread-pool flow field
+├── chlamydomonas/                         % 3-D helical Chlamydomonas swimmer module
+├── validation/                            % CPC verification, benchmarks & paper suite
+│   ├── README.md                          % Validation & reproduction guide
+│   ├── PROGRAM_SUMMARY.md                 % Elsevier CPC Program Summary
+│   ├── run_cpc_tests.m                    % 21 built-in + 4 external CPC checks
+│   ├── run_cpc_external_checks.m          % Helix, cantilever, elastica & whirling
+│   ├── cpc_ito_drift.m / cpc_tier2_drift.m % Antithetic Tier-1 / Tier-2 Itô drift checks
+│   ├── cpc_performance_benchmark.m        % Operator & end-to-end speedups
+│   ├── cpc_parallel_and_flowfield_benchmark.m % parfor scaling & GPU flow-field timing
+│   ├── cpc_reciprocity_audit.m            % Mixed-regularisation reciprocity audit
+│   ├── cpc_walker_comparison.m            % Same-problem Walker et al. (2020) comparison
+│   ├── paper/                             % 154-case publication suite & production drivers
+│   ├── thermal/                           % Pilus-thermal acceptance ensembles & ablation
+│   └── reference/                         % Johnson SBT, RFT, RSS & Walker reference loads
+├── MATLAB Add-On/                         % Bundled MIT-licensed S2 Sampling Toolbox
 ├── _legacy/                               % Frozen pre-optimisation references
 │   ├── build_coupled_lin_sys_v0.m
 │   ├── build_global_resistance_v0.m
@@ -1692,7 +1743,7 @@ postprocess_cases();</code></pre>
       </h3>
       <ul class="text-sm text-gray-600 dark:text-gray-400 space-y-1">
         <li>&#10003;&nbsp; <strong>MATLAB R2022a</strong> <span class="en">or later</span><span class="zh">或更高版本</span></li>
-        <li>&#10003;&nbsp; <span class="en"><strong>S2 Sampling Toolbox</strong> (Anton Semechko, File Exchange / Add-On) — required for <strong>capsule</strong> body surface points (<code>ParticleSampleSphere</code>, <code>SpiralSampleSphere</code>, <code>SubdivideSphericalMesh</code>, … on MATLAB path)</span><span class="zh"><strong>S2 Sampling Toolbox</strong>（Anton Semechko，File Exchange / 附加功能）— <strong>胶囊</strong>胞体球帽布点依赖（<code>ParticleSampleSphere</code> 等需在路径上）</span></li>
+        <li>&#10003;&nbsp; <span class="en"><strong>S2 Sampling Toolbox</strong> (Anton Semechko, MIT License) &mdash; <strong>bundled in the repository</strong> under <code>MATLAB Add-On/Suite of functions to perform uniform sampling of a sphere/</code> (added to path automatically by <code>validation/run_cpc_tests.m</code> and the validation drivers)</span><span class="zh"><strong>S2 Sampling Toolbox</strong>（Anton Semechko，MIT 许可）&mdash; <strong>已随仓库打包</strong>在 <code>MATLAB Add-On/Suite of functions to perform uniform sampling of a sphere/</code>（<code>validation/run_cpc_tests.m</code> 与验证脚本自动加入路径，无需额外下载）</span></li>
         <li>&#10003;&nbsp; <span class="en">Statistics Toolbox not required (code avoids toolbox-only APIs)</span><span class="zh">无需 Statistics 工具箱（代码避免仅工具箱提供的 API）</span></li>
         <li>&#10003;&nbsp; <span class="en">Navigate MATLAB to the</span><span class="zh">将 MATLAB 工作目录切换至</span> <code class="bg-gray-100 dark:bg-navy-800 px-1.5 py-0.5 rounded text-xs">Bacteria Elastohydrodynamic Simulation/</code> <span class="en">directory</span><span class="zh">目录</span></li>
       </ul>
@@ -1744,12 +1795,14 @@ pili_config(1).active_moment = struct('type', 'off');
           <span class="en">Load configuration from a JSON file:</span>
           <span class="zh">从 JSON 文件加载配置：</span>
         </p>
-        <pre><code class="language-matlab">% Tracked template (or copy to a local configs/ path — that folder is gitignored)
+        <pre><code class="language-matlab">% Tracked example template (copy to configs/my_case.json for local custom runs)
+addpath(genpath('src'));
 cfg = load_sim_config('configs/config_example.json');
+cfg.preview_initial = false;
 [results, params, output_dir] = run_simulation(cfg);</code></pre>
         <p class="text-xs text-gray-500 dark:text-gray-500 mt-2">
-          <span class="en">Create a personal <code>configs/</code> folder if you prefer; it is ignored by default so machine-specific JSON paths are not committed.</span>
-          <span class="zh">亦可自建本地 <code>configs/</code> 目录；仓库默认忽略该目录，避免本机路径被提交。</span>
+          <span class="en">The repository tracks example JSON files under <code>configs/</code> (not gitignored); run products are written to <code>output/</code>, which is ignored by git.</span>
+          <span class="zh">仓库跟踪 <code>configs/</code> 下的示例 JSON 文件（该目录不在 <code>.gitignore</code> 中）；仿真运行产物统一写入被 git 忽略的 <code>output/</code>。</span>
         </p>
         <p class="text-sm text-gray-600 dark:text-gray-400 mt-4 mb-3">
           <span class="en">Example JSON structure:</span><span class="zh">JSON 配置示例：</span>
@@ -2132,7 +2185,7 @@ pili_config(2).active_moment.a2            = 0;</code></pre>
         <li>Lucien &middot; <a href="mailto:lucien-6@qq.com" class="hover:text-teal-400 transition">lucien-6@qq.com</a></li>
         <li>MATLAB R2022a+</li>
         <li>MIT License</li>
-        <li>v10.2.1 &middot; 2026-11-24</li>
+        <li>v10.3.2 &middot; 2026-12-09</li>
       </ul>
     </div>
   </div>

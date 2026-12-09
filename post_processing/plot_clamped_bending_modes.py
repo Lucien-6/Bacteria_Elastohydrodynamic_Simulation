@@ -41,18 +41,19 @@ import numpy as np
 import scipy.io as sio
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from plot_nature_figures import (  # noqa: E402
+from cpc_style import (  # noqa: E402
     BLACK,
     BLUE,
     GREEN,
     GREY,
+    MM,
     ORANGE,
     PINK,
     VERMILION,
-    W183,
-    apply_style,
-    panel_letters,
-    save_figure,
+    W170,
+    add_panel_labels,
+    apply_cpc_style,
+    save_cpc_figure,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -164,8 +165,8 @@ def draw(betas: np.ndarray, shares: np.ndarray, tau_s: np.ndarray) -> plt.Figure
     Each mode is drawn in its own row, scaled to unit peak deflection.
     The thickened left spine is the clamp.  The tip, at s/L = 1, is free.
     """
-    apply_style()
-    fig = plt.figure(figsize=(W183, 118.0 / 25.4), layout="constrained")
+    apply_cpc_style()
+    fig = plt.figure(figsize=(W170, 118.0 * MM), layout="constrained")
     outer = fig.add_gridspec(1, 2, width_ratios=(1.05, 1.15))
     mode_grid = outer[0, 0].subgridspec(N_SHOW, 1)
     bar_grid = outer[0, 1].subgridspec(2, 1)
@@ -240,7 +241,7 @@ def draw(betas: np.ndarray, shares: np.ndarray, tau_s: np.ndarray) -> plt.Figure
                    length=2.4, width=0.5)
     tx.tick_params(which="minor", length=1.4, width=0.4)
 
-    panel_letters([mode_axes[0], bx, tx], "abc")
+    add_panel_labels(fig, [mode_axes[0], bx, tx], "abc")
     return fig
 
 
@@ -256,8 +257,9 @@ def main() -> None:
     for n, tau in enumerate(tau_s, start=1):
         print(f"  order {n}: {tau:.6g} s")
     fig = draw(betas, shares, tau_s)
-    save_figure(fig, OUT / "fig_clamped_bending_modes")
-    print(f"wrote {OUT / 'fig_clamped_bending_modes'}.png / .pdf")
+    stem = OUT / "fig_clamped_bending_modes"
+    save_cpc_figure(fig, [stem.with_suffix(".pdf"), stem.with_suffix(".png")])
+    print(f"wrote {stem}.png / .pdf")
 
 
 if __name__ == "__main__":

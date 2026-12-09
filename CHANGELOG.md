@@ -14,12 +14,53 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [10.3.2] — 2026-12-09
+
+Corrected the Tier-2 held-load drift compensation to match the adiabatic
+Fokker--Planck expansion (Supplementary Eq. S7), updated programmatic MWE
+documentation, and refined CPC manuscript figure scripts. All affected Tier-2
+Brownian ensembles, production runs, and performance benchmarks were recomputed
+with this code. The archived v10.3.1 release (10.5281/zenodo.24913583) is
+unchanged.
+
+### Fixed
+
+- **Tier-2 held-load drift compensation** (`sample_brownian_coupled_force.m`,
+  `compute_effective_coupled_brownian.m`, `validation/cpc_tier2_drift.m`):
+  removed the rigid-velocity-cancelling body force `f_comp` added in v10.3.1.
+  Applying the pure modal deterministic force `[0_6; -k_B T c]` cancels the
+  entire adiabatic held-load drift `k_B T M_joint [0_6; c]` across both body
+  and modal coordinates without leaving a residual modal drift. In
+  `cpc_tier2_drift.m` the transverse residual now drops monotonically into the
+  adiabatic window (`2.9%` at `0.1 ms` -> `0.9%` at `2 ms` -> `0.5%` at
+  `5 ms`); all eight short-ensemble modal energies settle within `1.5 SE` of
+  equipartition (down from `1.9 SE`), and the 12 x 10 s four-pilus order-2
+  deviation narrows from `-4.1%` to `-3.4%`.
+
+### Changed
+
+- **Manuscript figure scripts** (`post_processing/plot_cpc_external_checks.py`,
+  `post_processing/plot_nature_figures.py`, `post_processing/plot_cpc_paper_figures.py`):
+  restored the `1.5` tick label on Fig. 4(e); updated Fig. 6(b) y-axis to
+  dimensionless `Tip position (y_tip/L, R_tip/L)`, tightened panel (b) legend
+  margins, and widened 3-D axis padding in Fig. 6(c); increased Fig. 8 legend
+  font size to `6.0 pt` with balanced panel headroom; updated Fig. 9(b) label
+  to `BacEHD v10.3.2`; skipped `physical_model` in default batch calls of
+  `plot_cpc_paper_figures.py` so the externally authored AxGlyph Fig. 1
+  (`fig_physical_model.pdf`) is not overwritten by `reproduce_paper`.
+- **Programmatic MWE & docs** (`README.md`, `README.zh-CN.md`, `USER_GUIDE.md`,
+  `USER_GUIDE.zh-CN.md`, `validation/PROGRAM_SUMMARY.md`, `docs/`): added
+  `addpath(genpath('src'))` and `cfg.preview_initial = false` to programmatic
+  MWE blocks and synced v10.3.2 benchmark metrics.
+
+---
+
 ## [10.3.1] — 2026-12-07
 
 Corrections to the free-torsion motor axis, the coaxial segment integrals,
 and the Tier-2 held-load compensation. Thermal and motor results quoted in
-the CPC manuscript were recomputed with this code. The archived v10.3.0
-release is unchanged.
+the CPC manuscript were recomputed with this code. Archived at
+10.5281/zenodo.24913583. The archived v10.3.0 release is unchanged.
 
 ### Changed
 

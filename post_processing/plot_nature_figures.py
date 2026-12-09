@@ -54,6 +54,7 @@ from cpc_style import (  # noqa: E402
     apply_cpc_style,
     marker_style,
     polish_ax,
+    reference_line,
     save_cpc_figure,
 )
 
@@ -62,13 +63,6 @@ PAPER = ROOT / "output" / "paper" / "results"
 FIG = PAPER / "figures"
 MS_FIG = ROOT / "manuscript" / "figures"
 QA = ROOT / "output" / "_nature_preview"
-
-
-def reference_line(ax: plt.Axes, value: float, axis: str = "h") -> None:
-    if axis == "h":
-        ax.axhline(value, color=REF, lw=0.65, zorder=0)
-    else:
-        ax.axvline(value, color=REF, lw=0.65, zorder=0)
 
 
 def percent(rel: pd.Series | np.ndarray) -> np.ndarray:
@@ -635,7 +629,7 @@ def fig_thermal() -> plt.Figure:
         reference_line(ax, 1.0)
         stacked = np.concatenate([np.ravel(item) for item in drawn])
         # Give panel (a) extra upper headroom for the 5-item in-frame legend
-        frac = 0.44 if idx_t == 0 else 0.56
+        frac = 0.52 if idx_t == 0 else 0.68
         ax.set_ylim(0.0, float(np.nanmax(stacked)) / frac)
         ax.set_xlim(time[0], time[-1])
         ax.set_xlabel(r"Time $t$ (s)")
@@ -695,9 +689,9 @@ def fig_thermal() -> plt.Figure:
         Line2D([0], [0], color=BLACK, lw=0.95, ls="--", label="Linear theory"),
     ]
     axes[0, 0].legend(
-        handles=top_handles, loc="upper left", ncol=2, fontsize=5.6,
-        handlelength=1.45, columnspacing=0.6, labelspacing=0.22,
-        borderaxespad=0.28, bbox_to_anchor=(0.0, 0.88),
+        handles=top_handles, loc="upper left", ncol=2, fontsize=6.0,
+        handlelength=1.35, columnspacing=0.55, labelspacing=0.22,
+        borderaxespad=0.25, bbox_to_anchor=(0.0, 0.89),
     )
     lag_handles = [
         Line2D([0], [0], lw=0, label="Pilus thermalisation", **marker_style(BLUE, "o", size=4.0)),
@@ -706,9 +700,9 @@ def fig_thermal() -> plt.Figure:
         Line2D([0], [0], color=REF, lw=0.9, label="Reference level"),
     ]
     axes[1, 0].legend(
-        handles=lag_handles, loc="lower left", fontsize=5.8,
-        handlelength=1.55, labelspacing=0.22, borderaxespad=0.28,
-        bbox_to_anchor=(0.0, 0.16),
+        handles=lag_handles, loc="lower left", fontsize=6.0,
+        handlelength=1.45, labelspacing=0.20, borderaxespad=0.25,
+        bbox_to_anchor=(0.0, 0.14),
     )
     add_panel_labels(fig, axes=axes, dx_pt=-10.0, dy_pt=3.0)
     return fig

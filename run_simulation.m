@@ -146,8 +146,10 @@ function [results, params, output_dir] = run_simulation(cfg_or_path)
 %           scoped Jacobian fallback with timer reset, and pre-validation log guards.
 %  Updated: 2026-11-24 — v10.2.0: version banner sync for flow-field acceleration release.
 %  Updated: 2026-11-24 — v10.2.1: omit non-serialisable body_precomp when saving .mat.
+%  Updated: 2026-12-07 — v10.3.1: free-torsion motor-axis projection, coaxial segment integrals, and Tier-2 held-load compensation.
+%  Updated: 2026-12-09 — v10.3.2: Tier-2 held-load compensation aligned with adiabatic Eq. (S7); version banner sync.
 %
-%  Log banner version: 10.2.1 (2026-11-24) - emitted via project_version(); keep README / CHANGELOG in sync
+%  Log banner version: 10.3.2 (2026-12-09) - emitted via project_version(); keep README / CHANGELOG in sync
 %
 %  Path policy: defensive addpath calls here allow run_simulation(cfg) without
 %  main_coupled_simulation.m.  Standalone drivers in batch_sweep/ and

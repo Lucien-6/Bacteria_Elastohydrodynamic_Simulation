@@ -5,9 +5,10 @@ function summary = cpc_tier2_drift(varargin)
 %    The joint scheme (brownian.pili_thermal) holds the thermal generalised
 %    forces constant over one interval.  The noise part is
 %    M_joint^{-1} L eta sqrt(dt_B) / dt_B.  The held-load correction adds
-%    -kT c on the thermal modes and the body force that cancels the rigid
-%    velocity of that modal force.  The modal part is realised as body-frame
-%    centreline loads.  To leading order the mean body displacement is then
+%    [0_6; -kT c] to the generalised thermal force, cancelling the spurious
+%    adiabatic drift kT M_joint [0_6; c] in both modal and body coordinates.
+%    The modal part is realised as body-frame centreline loads.  To leading
+%    order within the adiabatic window the mean body displacement is then
 %    kB T div(M_joint) dt_B, the divergence running over all thermal
 %    coordinates y = (X, theta, a_1..a_n).  Its translational part is
 %        kB T [ eps_ijn M_TR(n, j) + sum_l d M(i, 6+l) / d a_l ],

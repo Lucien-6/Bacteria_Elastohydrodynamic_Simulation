@@ -4,8 +4,8 @@ English | [中文](theory.zh-CN.md)
 [Back to README](../README.md)
 
 > **Author:** Shangping Lu (Lucien, [lucien-6@qq.com](mailto:lucien-6@qq.com))  
-> **Updated:** 2026-12-07  
-> **Version:** 10.3.1
+> **Updated:** 2026-12-09  
+> **Version:** 10.3.2
 
 This document describes the physical model and the numerical methods. Practical run instructions are in [`../USER_GUIDE.md`](../USER_GUIDE.md), and release history is in [`../CHANGELOG.md`](../CHANGELOG.md).
 

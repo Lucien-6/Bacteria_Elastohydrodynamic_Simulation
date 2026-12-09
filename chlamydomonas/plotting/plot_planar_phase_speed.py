@@ -22,20 +22,20 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "post_processing"))
 
-from plot_nature_figures import (  # noqa: E402
+from cpc_style import (  # noqa: E402
     BLUE,
+    MM,
     VERMILION,
     W90,
-    apply_style,
-    polish,
+    apply_cpc_style,
+    polish_ax,
     reference_line,
-    save_figure,
+    save_cpc_figure,
 )
 
 SUMMARY = ROOT / "output" / "Chlamy-Planar-Phase" / "phase_sweep_summary.csv"
 FIGURE = ROOT / "output" / "Chlamy-Planar-Phase" / "figures" / "phase_forward_speed"
 PHASES = np.arange(8, dtype=float) / 4.0
-MM = 1.0 / 25.4
 
 
 def load_summary(path: Path) -> pd.DataFrame:
@@ -71,7 +71,7 @@ def with_period_closure(table: pd.DataFrame) -> pd.DataFrame:
 def plot_phase_speed(table: pd.DataFrame) -> plt.Figure:
     """Draw one closed phase curve at 90 mm column width.
 
-    Greek symbols use the Arial italic mathtext set up by ``apply_style``.
+    Greek symbols use the Arial italic mathtext set up by ``apply_cpc_style``.
     """
     curve = with_period_closure(table)
     phase = curve["dphi_over_pi"].to_numpy(dtype=float)
@@ -80,7 +80,7 @@ def plot_phase_speed(table: pd.DataFrame) -> plt.Figure:
         curve["clearance_flag"].to_numpy(dtype=float) != 0
     )
 
-    apply_style()
+    apply_cpc_style()
     fig, ax = plt.subplots(figsize=(W90, 68 * MM), layout="constrained")
     reference_line(ax, 1.0)
     ax.plot(phase, speed, color=BLUE, lw=0.9, zorder=2)
@@ -115,7 +115,7 @@ def plot_phase_speed(table: pd.DataFrame) -> plt.Figure:
         )
     ax.set_xlabel(r"Phase difference $\Delta\varphi\,/\,\pi$")
     ax.set_ylabel(r"Normalized forward speed $U/U_{0}$")
-    polish(ax)
+    polish_ax(ax)
     ax.set_xlim(-0.08, 2.08)
     ax.set_xticks([0, 0.5, 1, 1.5, 2])
     ax.set_xticks([0.25, 0.75, 1.25, 1.75], minor=True)
@@ -133,7 +133,7 @@ def main() -> None:
     """Plot the sweep summary to PDF and 600 dpi PNG."""
     table = load_summary(SUMMARY)
     fig = plot_phase_speed(table)
-    save_figure(fig, FIGURE)
+    save_cpc_figure(fig, [FIGURE.with_suffix(".pdf"), FIGURE.with_suffix(".png")])
     plt.close(fig)
     print(f"Wrote {FIGURE.with_suffix('.pdf')}")
     print(f"Wrote {FIGURE.with_suffix('.png')}")

@@ -207,12 +207,17 @@ J = zeros(n_ode, n_ode);
 J(1:3, :)   = dzdot_dZ(1:3, :);
 J(8:end, :) = dzdot_dZ(7:end, :);
 
-% Exact Galilean translation Jacobian for linear shear background flow:
-%   u_bg(X + dX) = u_bg(X) + (U_max / H) * (s_hat' * dX) * d_hat,
-%   a uniform shift adds directly to V_cm without bending or spinning the cell.
+% Exact Galilean translation Jacobian inside the clipped linear shear layer:
+%   u_bg(X + dX) = u_bg(X) + (U_max / H) * (s_hat' * dX) * d_hat for 0 < X . s_hat < H,
+%   vanishing in both irrotational plateaus (weighted by the in-layer node fraction when straddling).
 if has_bg_flow && strcmp(params.bg_flow.type, 'shear_z')
-    shear_rate = params.bg_flow.U_max_dimless / params.bg_flow.shear_height_dimless;
-    J(1:3, 1:3) = shear_rate * (params.bg_flow.direction(:) * params.bg_flow.shear_axis(:)');
+    s_ax    = params.bg_flow.shear_axis(:);
+    h_pts   = geom.X_all * s_ax;
+    frac_in = mean(h_pts > 0 & h_pts < params.bg_flow.shear_height_dimless);
+    if frac_in > 0
+        shear_rate  = params.bg_flow.U_max_dimless / params.bg_flow.shear_height_dimless;
+        J(1:3, 1:3) = (frac_in * shear_rate) * (params.bg_flow.direction(:) * s_ax');
+    end
 end
 
 q   = geom.q;

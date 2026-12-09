@@ -164,7 +164,7 @@ def fig_helix(table: pd.DataFrame) -> plt.Figure:
         elif np.isclose(val, np.sqrt(2)):
             beta_labels.append(r"$\sqrt{2}$")
         elif np.isclose(val, 1.5):
-            beta_labels.append("")
+            beta_labels.append("1.5")
         elif np.isclose(val, np.sqrt(np.e)):
             beta_labels.append(r"$\sqrt{e}$")
         else:
@@ -287,7 +287,7 @@ def fig_performance(ops: pd.DataFrame, e2e: pd.DataFrame) -> plt.Figure:
     )
     ax1.bar(
         xe + off_e, e2e["wall_v10_s"], width=w_e,
-        color=BLUE, edgecolor=CHARCOAL, linewidth=0.4, label="BacEHD v10.3.0",
+        color=BLUE, edgecolor=CHARCOAL, linewidth=0.4, label="BacEHD v10.3.2",
     )
     ax1.set_xticks(xe)
     ax1.set_xticklabels(e_labels, fontsize=6.6)
@@ -350,11 +350,13 @@ def fig_elastica_uniform_flow(
         0.5: (0.07, 1.01, "left"),
         5.0: (0.50, 0.84, "left"),
         20.0: (0.81, 0.53, "left"),
-        100.0: (0.93, 0.31, "center"),
+        100.0: (0.94, 0.215, "center"),
         300.0: (0.93, 0.01, "center"),
     }
     for eta_v, (tx, ty, ha) in tip_ann.items():
         ax0.text(tx, ty, rf"$\eta={eta_v:g}$", fontsize=6.4, ha=ha, va="bottom", color=CHARCOAL)
+    ax0.text(0.88, 0.308, r"$\eta=50$", fontsize=5.8, ha="left", va="bottom", color=VERMILION)
+    ax0.text(0.64, 0.134, r"$\eta=200$", fontsize=5.5, ha="center", va="bottom", color=VERMILION)
 
     ax0.annotate(
         "", xy=(0.44, 0.96), xytext=(0.20, 0.96),
@@ -512,13 +514,13 @@ def fig_whirling_instability(
     ax1.plot(tr_s1["t_bar"], tr_s1["R_tip"], color=GREEN, lw=1.25, ls="-.", zorder=4,
              label=rf"$R_{{\mathrm{{tip}}}}/L$ ($\bar{{\Gamma}}={tau_sub:.2f}$, str.)")
     ax1.set_xlabel(r"Dimensionless time $\bar{t} = t / T_\chi$")
-    ax1.set_ylabel("Tip coordinates ($L$)")
+    ax1.set_ylabel(r"Tip position ($y_{\mathrm{tip}}/L,\; R_{\mathrm{tip}}/L$)")
     ax1.set_xlim(0.0, float(tr_ov["t_bar"].max()))
-    ax1.set_ylim(-0.62, 1.56)
+    ax1.set_ylim(-0.62, 1.58)
     ax1.legend(
         loc="upper center", ncol=2, fontsize=5.35,
-        handlelength=1.05, columnspacing=0.42, handletextpad=0.28,
-        borderaxespad=0.38,
+        handlelength=0.88, columnspacing=0.32, handletextpad=0.22,
+        borderaxespad=0.35,
     )
     polish_ax(ax1)
 
@@ -553,19 +555,19 @@ def fig_whirling_instability(
     # Fixed root anchor marker at origin
     ax2.scatter([0.0], [0.0], [0.0], color=BLACK, edgecolor="white", lw=0.45, s=20, depthshade=False, zorder=10)
 
-    ax2.set_xlabel(r"$x/L$", labelpad=-11.8, fontsize=6.8)
-    ax2.set_ylabel(r"$z/L$", labelpad=-11.8, fontsize=6.8)
-    ax2.set_zlabel(r"$y/L$", labelpad=-10.2, fontsize=6.8)
+    ax2.set_xlabel(r"$x/L$", labelpad=-9.2, fontsize=6.8)
+    ax2.set_ylabel(r"$z/L$", labelpad=-9.2, fontsize=6.8)
+    ax2.set_zlabel(r"$y/L$", labelpad=-8.0, fontsize=6.8)
     ax2.set_xticks([-0.4, 0.0, 0.4])
     ax2.set_yticks([-0.4, 0.0, 0.4])
     ax2.set_zticks([-0.4, 0.0, 0.4, 0.8])
-    ax2.tick_params(axis="x", labelsize=6.0, pad=-6.2)
-    ax2.tick_params(axis="y", labelsize=6.0, pad=-6.2)
-    ax2.tick_params(axis="z", labelsize=6.0, pad=-4.0)
+    ax2.tick_params(axis="x", labelsize=6.0, pad=-4.8)
+    ax2.tick_params(axis="y", labelsize=6.0, pad=-4.8)
+    ax2.tick_params(axis="z", labelsize=6.0, pad=-3.0)
     ax2.set_xlim(-0.54, 0.54)
     ax2.set_ylim(-0.54, 0.54)
     ax2.set_zlim(-0.52, 1.04)
-    ax2.set_box_aspect((1.0, 1.0, 1.32), zoom=1.18)
+    ax2.set_box_aspect((1.0, 1.0, 1.32), zoom=1.14)
     ax2.view_init(elev=18, azim=38)
     ax2.grid(True)
     for axis_3d in (ax2.xaxis, ax2.yaxis, ax2.zaxis):
