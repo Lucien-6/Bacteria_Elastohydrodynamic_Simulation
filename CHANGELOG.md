@@ -20,8 +20,8 @@ Corrected the Tier-2 held-load drift compensation to match the adiabatic
 Fokker--Planck expansion (Supplementary Eq. S7), updated programmatic MWE
 documentation, and refined CPC manuscript figure scripts. All affected Tier-2
 Brownian ensembles, production runs, and performance benchmarks were recomputed
-with this code. The archived v10.3.1 release (10.5281/zenodo.24913583) is
-unchanged.
+with this code. Archived at 10.5281/zenodo.25015083. The archived v10.3.1 release
+(10.5281/zenodo.24913583) is unchanged.
 
 ### Fixed
 

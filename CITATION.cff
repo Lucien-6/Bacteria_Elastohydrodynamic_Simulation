@@ -10,8 +10,8 @@ repository-code: "https://github.com/Lucien-6/Bacteria_Elastohydrodynamic_Simula
 doi: "10.5281/zenodo.21722633"
 identifiers:
   - type: doi
-    value: "10.5281/zenodo.24913583"
-    description: "Version 10.3.1"
+    value: "10.5281/zenodo.25015083"
+    description: "Version 10.3.2"
 authors:
   - family-names: "Lu"
     given-names: "Shangping"
