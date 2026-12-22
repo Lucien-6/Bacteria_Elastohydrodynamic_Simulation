@@ -1,42 +1,52 @@
 # ==============================================================================
 # Simulation & batch outputs
 # ==============================================================================
-output/
-output_old/
-batch sweep/
-batch_sweep/*.log
-batch_sweep/batch_repeat_summary_*.txt
-batch_sweep/batch_config_snapshot_*.json
+/output/
+/output_old/
+/batch sweep/
+# Runtime & batch logs (including batch_summary_*.log in any selected JSON folder)
+*.log
 
 # ==============================================================================
 # Local development, manuscript drafts & legacy archives
 # ==============================================================================
-manuscript/
-test/
-_legacy/
+/manuscript/
+/test/
+/_legacy/
 # Third-party code for validation/cpc_walker_comparison.m (cloned, not redistributed)
-external/
+/external/
 
 # ==============================================================================
 # Copyrighted reference papers, external datasets & Add-On packaging cache
 # ==============================================================================
-references/
+/references/
 # Gutierrez Dryad archive (copyrighted PDFs + paths exceeding Windows MAX_PATH)
 chlamydomonas/Refers/
 # Keep MATLAB Add-On .m sources and LICENSE.md, ignore installer zip/preview cache
 MATLAB Add-On/**/resources/
 
 # ==============================================================================
-# MATLAB temporary & autosave files
+# MATLAB, HPC & editor temporary / autosave / crash files
 # ==============================================================================
 *.asv
-*.m~
 *.autosave
+*~
 *.bak
 *.bak_*
+*.bak.*
+*.orig
+*.swp
+*.swo
 *.slxc
 slprj/
 matlab_crash_dump.*
+slurm-*.out
+slurm-*.err
+core.[0-9]*
+nohup.out
+hs_err_pid*.log
+replay_pid*.log
+java.log.*
 
 # ==============================================================================
 # Python & linter caches / virtual environments
@@ -53,6 +63,7 @@ venv/
 # IDE, agent & OS metadata
 # ==============================================================================
 .understand-anything/
+.licenses/
 .cursor/
 .vscode/
 .idea/
@@ -61,3 +72,8 @@ __MACOSX/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Local environment & secret files
+.env
+.env.*
+!.env.example
