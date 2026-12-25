@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 CPC submission release consolidating Jacobian/root-gap hardening, coupled
 body--flagellum reference benchmarks, and end-to-end Section 6 reproducibility.
+Archived at 10.5281/zenodo.25632216.
 
 ### Added
 
