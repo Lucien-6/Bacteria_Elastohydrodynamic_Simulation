@@ -6,8 +6,8 @@ English | [中文](README.zh-CN.md)
 > **Authors:** Shangping Lu (Lucien, [lucien-6@qq.com](mailto:lucien-6@qq.com)), Kun Zhao ([kzhao@uestc.edu.cn](mailto:kzhao@uestc.edu.cn))  
 > **Repository:** [GitHub](https://github.com/Lucien-6/Bacteria_Elastohydrodynamic_Simulation)  
 > **Created:** 2026-02-06  
-> **Updated:** 2026-12-09  
-> **Version:** 10.3.2  
+> **Updated:** 2026-12-25  
+> **Version:** 10.4.0  
 > **Runtime:** Base MATLAB R2022a+ (no Statistics Toolbox, MEX, or Python required for simulations; optional Python plotting scripts in `post_processing/`).
 
 This project simulates the low-Reynolds-number dynamics of a rigid cell body coupled to one or more flexible pili or flagella: settling under gravity, swimming driven by a motor torque or by active moments, motion in a background flow, and Brownian motion. The body is represented by regularized Stokeslets on a surface point cloud, while each pilus is represented as an inextensible Kirchhoff elastic rod coupled to the surrounding Stokes flow through regularized Stokeslet segments.
@@ -21,8 +21,8 @@ This project simulates the low-Reynolds-number dynamics of a rigid cell body cou
 - Optional body-only Brownian dynamics: the 6-DOF body covariance uses the full coupled body-pili effective mobility with dimensionless SPD repair and an isolated reproducible random stream; each interval's increment is realised as a constant thermal generalised force acting through the coupled ODE (implicit Ito drift, no root kink). Pili internal elastic modes receive no thermal noise of their own unless the next option is on.
 - Optional thermal fluctuations of the pili (9.0.0+, hardened in 10.0.0, `brownian.pili_thermal`): the slow bending modes of the pili receive thermal forces sampled jointly with the body from the coupled mobility and realised with the constrained probe's centreline force density and balancing axial torque density (`brown_pili_tau`), so these modes reach equipartition with negligible twist leakage. Supports time-scale cutoff (`brownian.pili_tau_cut_s`), near-degenerate pair protection (`brownian.pili_protect_pairs`), and optional per-pilus RNG streams (`brownian.pili_rng_seeds`). Twist and higher bending modes stay deterministic. For passive, naturally straight pili with clamped roots. See [`docs/theory.md`](docs/theory.md) §10.4.
 - Body-frame Block Schur hydrodynamic precomputation (`build_body_precomp`, `build_pili_mobility_blocks`) and fast frozen-hydrodynamics 3-colour Jacobian (`ode_coupled_jacobian`, paired with `LaggedJacobian`) for large speedups on multi-pilus and Brownian runs (10.0.0).
-- Automated reviewer verification suite ([`validation/run_cpc_tests.m`](validation/run_cpc_tests.m), [`validation/PROGRAM_SUMMARY.md`](validation/PROGRAM_SUMMARY.md)), slender-body / cantilever / elastica / whirling literature benchmarks, reference kernels ([`validation/reference/`](validation/reference/)), and performance/parallel/GPU scaling benchmarks ([`validation/cpc_performance_benchmark.m`](validation/cpc_performance_benchmark.m), [`validation/cpc_parallel_and_flowfield_benchmark.m`](validation/cpc_parallel_and_flowfield_benchmark.m)).
-- One-command reproduction of every figure, table and movie of the CPC paper ([`reproduce_paper.m`](reproduce_paper.m), publication case suite in [`validation/paper/`](validation/paper/), 10.3.2).
+- Automated reviewer verification suite ([`validation/run_cpc_tests.m`](validation/run_cpc_tests.m), [`validation/PROGRAM_SUMMARY.md`](validation/PROGRAM_SUMMARY.md)), slender-body / cantilever / elastica / whirling / coupled free-swimming & root-gap benchmarks, reference kernels ([`validation/reference/`](validation/reference/)), and performance/parallel/GPU scaling benchmarks ([`validation/cpc_performance_benchmark.m`](validation/cpc_performance_benchmark.m), [`validation/cpc_parallel_and_flowfield_benchmark.m`](validation/cpc_parallel_and_flowfield_benchmark.m)).
+- One-command reproduction of every figure, table and movie of the CPC paper ([`reproduce_paper.m`](reproduce_paper.m), publication case suite in [`validation/paper/`](validation/paper/), 10.4.0).
 - Optional background flow: off, uniform, or finite-thickness shear.
 - Free-torsion root coupling and constant motor torque for motor-driven flagella.
 - Biflagellate *Chlamydomonas* 3-D swimmer: measured-gait dual-k 1ω+2ω in-plane drive combined with 17° chiral beat-plane tilt and zero-twist proximal 1ω+2ω out-of-plane bending, reproducing 1–2 Hz spin and left-handed superhelical trajectories. See [`chlamydomonas/README.md`](chlamydomonas/README.md) and [`chlamydomonas/cases/run_3d_helix_2s.m`](chlamydomonas/cases/run_3d_helix_2s.m).
@@ -74,8 +74,8 @@ Before running a new case, confirm that the project root is the current MATLAB f
 
 ```matlab
 addpath('validation');
-run_cpc_tests('SkipExternal', true)      % 21 built-in checks (~54 s)
-run_cpc_tests                            % 21 built-in + 4 literature benchmarks (~7 min)
+run_cpc_tests('SkipExternal', true)      % 22 built-in checks; adds the saved 10 s trajectory row when that pair is present
+run_cpc_tests                            % 22 built-in + 4 literature benchmarks (~7 min)
 cpc_performance_benchmark                % Block Schur & 3-colour Jacobian speedup (~8 min)
 cpc_parallel_and_flowfield_benchmark     % parfor strong scaling & GPU flow-field benchmark
 ```
@@ -154,7 +154,7 @@ drivers exclude that partial trajectory from steady-state statistics.
 | --- | --- |
 | [`main_coupled_simulation.m`](main_coupled_simulation.m) | Main script and inline configuration entry point. |
 | [`run_simulation.m`](run_simulation.m) | Simulation engine, integration loop, exports, and logging. |
-| [`reproduce_paper.m`](reproduce_paper.m) | Master entry that regenerates the figures, tables and movies of the CPC paper (10.3.2). |
+| [`reproduce_paper.m`](reproduce_paper.m) | Master entry that regenerates the figures, tables and movies of the CPC paper (10.4.0). |
 | [`src/config/load_sim_config.m`](src/config/load_sim_config.m) | JSON configuration loader. |
 | [`src/config/save_sim_config.m`](src/config/save_sim_config.m) | JSON configuration snapshot writer. |
 | [`src/config/validate_simulation_params.m`](src/config/validate_simulation_params.m) | Pre-run parameter validation. |

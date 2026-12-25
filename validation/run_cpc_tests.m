@@ -20,11 +20,13 @@ function summary = run_cpc_tests(varargin)
 %      schur_equivalence  Block Schur vs dense LU single-step RHS equivalence (< 1e-12)
 %      pili_thermal       v10.0.0 slow-mode thermal operator & balancing axial torque check
 %      ito_drift          force-realised Brownian interval reproduces the Ito drift of
-%                         Eq. (12) on a rigid sphere with an offset reference point
+%                         Eq. (11) on a rigid sphere with an offset reference point
 %      tier1_diffusion    Tier-1 sphere trajectories: translational and rotational
 %                         diffusivity of the interval increments, 4-SE pass band
 %      end_to_end         full JSON -> validate -> run_simulation -> MAT/CSV pipeline smoke
 %      chlamy_3d_dry_run  custom spheroid + measured-gait 3-D Chlamydomonas dry-run check
+%      lagged_fd_fallback same-time finite-difference fallback of LaggedJacobian
+%      tier2_trajectory   optional; saved 10 s pair must stay within 1e-3
 %      helix              rigid-helix thrust, torque and drag against Johnson theory
 %      cantilever         body-fixed bending time against the local cantilever formula
 %      elastica           nonlinear large-deflection elastica in uniform Stokes flow (Kurzthaler 2023)
@@ -76,6 +78,14 @@ rows{end + 1} = test_ito_drift();
 rows{end + 1} = test_tier1_diffusion();
 rows{end + 1} = test_end_to_end_pipeline(root);
 rows{end + 1} = test_chlamy_3d_dry_run();
+rows{end + 1} = test_lagged_fd_fallback();
+new_mat = fullfile(root, 'output', 'p01_timing_10s', 'simulation_results.mat');
+ref_mat = fullfile(root, 'output', 'FourPili-Thermal-Full', 'simulation_results.mat');
+if isfile(new_mat) && isfile(ref_mat)
+    rows{end + 1} = test_tier2_trajectory(new_mat, ref_mat);
+else
+    fprintf('  tier2_trajectory       skipped (saved 10 s pair not in output/)\n');
+end
 if ~ip.Results.SkipExternal
     rows{end + 1} = test_external('helix', @() cpc_helix_propulsive_matrix('OutDir', outdir));
     rows{end + 1} = test_external('cantilever', @() cpc_cantilever_relaxation('OutDir', outdir));
@@ -241,9 +251,9 @@ end
 
 function row = test_ito_drift()
 %  Offset rigid sphere of cpc_ito_drift at dt_B = 10 ms: the antithetic mean
-%  displacement against the drift 2*D_r*d of Eq. (12).
+%  displacement against the drift 2*D_r*d of Eq. (11).
 out = cpc_ito_drift('DtB', 0.01, 'Cases', {'offset_sphere'}, 'OutDir', '');
-row = result_row('ito_drift', 'antithetic drift vs Eq. (12)', out.table.rel_err, 0, 1e-3);
+row = result_row('ito_drift', 'antithetic drift vs Eq. (11)', out.table.rel_err, 0, 1e-3);
 end
 
 
@@ -317,6 +327,24 @@ diag_info = chlamy_run_preset('HELIX3D', [], struct('dry_run', true));
 ok = isstruct(diag_info) && isfield(diag_info, 'ok') && diag_info.ok && ...
     isfinite(diag_info.rhs0_norm) && diag_info.rhs0_norm > 0;
 row = result_row('chlamy_3d_dry_run', '3-D Chlamydomonas dry_run', double(ok), 1, 0);
+end
+
+
+function row = test_lagged_fd_fallback()
+info = cpc_lagged_jacobian_fallback();
+measured = max([info.fd_rel, info.ode_err, ...
+    double(~info.first_was_fast), double(~info.later_stays_fast), ...
+    double(~info.nonfinite_caught)]);
+fprintf('    ode15s finite-difference RHS count = %d\n', info.ode_fd_rhs);
+row = result_row('lagged_fd_fallback', 'same-t FD residual', measured, 0, 1e-5);
+end
+
+
+function row = test_tier2_trajectory(new_mat, ref_mat)
+info = cpc_tier2_trajectory_check(new_mat, ref_mat);
+measured = max([max(info.dX_cm), max(info.dq), max(info.da_rel), ...
+    abs(info.chord_new - info.chord_ref)]);
+row = result_row('tier2_trajectory', 'max same-seed drift', measured, 0, 1e-3);
 end
 
 

@@ -28,6 +28,13 @@ function summary = cpc_reciprocity_audit(varargin)
 %  Syntax:
 %    summary = cpc_reciprocity_audit()
 %    summary = cpc_reciprocity_audit('OutDir', outdir)
+%    summary = cpc_reciprocity_audit('Part', 'chlamy_cycle')
+%
+%  Part 'chlamy_cycle' keeps the four-case snapshot audit unchanged and
+%  instead integrates the Chlamydomonas gait for two beats.  The
+%  cross-block comparison is repeated at the initial instant and at twelve
+%  phases of the second beat.  The beat-averaged forward speed and spin use
+%  that second beat.
 %
 %  Output:
 %    summary - struct with .table, .passed, .elapsed_s.
@@ -38,6 +45,7 @@ function summary = cpc_reciprocity_audit(varargin)
 
 ip = inputParser;
 addParameter(ip, 'OutDir', '');
+addParameter(ip, 'Part', 'snapshot', @(s) ismember(lower(char(s)), {'snapshot', 'chlamy_cycle'}));
 parse(ip, varargin{:});
 
 root = fileparts(fileparts(mfilename('fullpath')));
@@ -55,6 +63,11 @@ else
 end
 if ~isfolder(outdir)
     mkdir(outdir);
+end
+
+if strcmpi(ip.Results.Part, 'chlamy_cycle')
+    summary = run_chlamy_reciprocity_cycle(root, outdir);
+    return;
 end
 
 t_all = tic;
@@ -338,4 +351,159 @@ end
 
 function word = pass_word(flag)
     if flag, word = 'PASSED'; else, word = 'FAILED'; end
+end
+
+
+function summary = run_chlamy_reciprocity_cycle(root, outdir)
+% Two beats of the same Chlamydomonas setup as the t = 0 audit.  The second
+% beat is the comparison window.
+nolog = @(varargin) [];
+fprintf('================================================================\n');
+fprintf('  Chlamydomonas reciprocity over one beat\n');
+fprintf('================================================================\n');
+[pC, ZC, f_Hz] = build_chlamy_audit_case(root, nolog);
+T_beat = 1 / f_Hz;
+T_beat_dl = T_beat / pC.scales.T_0;
+n_phase = 12;
+t_phase = T_beat_dl * (1 + (0:n_phase-1) / n_phase);
+
+[rest, Vrest, Vrest_x, Omrest, Omrest_x] = phase_motion(ZC, pC, 0.0);
+rest_row = phase_row("rest", 0, 0, rest, Vrest, Vrest_x, Omrest, Omrest_x);
+
+fprintf('[CYCLE] integrating two beats (T_beat = %.4f s)\n', T_beat);
+sol = ode15s(@(t, z) ode_coupled_rhs(t, z, pC), [0, t_phase], ZC, ...
+    odeset('RelTol', 1e-4, 'AbsTol', 1e-4, ...
+    'Jacobian', @(t, z) ode_coupled_jacobian(t, z, pC)));
+
+rows = cell(n_phase + 1, 1);
+rows{1} = rest_row;
+u_raw = zeros(n_phase, 1);
+u_cross = zeros(n_phase, 1);
+s_raw = zeros(n_phase, 1);
+s_cross = zeros(n_phase, 1);
+for j = 1:n_phase
+    Zj = sol.y(:, j + 1);
+    Zj(4:7) = Zj(4:7) / norm(Zj(4:7));
+    [ph, Vraw, Vcross, Omraw, Omcross] = phase_motion(Zj, pC, t_phase(j));
+    rows{j + 1} = phase_row("beat2", j, t_phase(j) * pC.scales.T_0 / T_beat - 1, ...
+        ph, Vraw, Vcross, Omraw, Omcross);
+    R = quat_to_rotmat(Zj(4:7));
+    ex = R(:, 1);
+    u_raw(j) = ex' * Vraw;
+    u_cross(j) = ex' * Vcross;
+    s_raw(j) = ex' * Omraw;
+    s_cross(j) = ex' * Omcross;
+end
+T = vertcat(rows{:});
+U_raw = mean(u_raw);
+U_cross = mean(u_cross);
+S_raw = mean(s_raw);
+S_cross = mean(s_cross);
+if abs(S_raw) > 1e-3
+    dSpin_rel = (S_cross - S_raw) / S_raw;
+else
+    dSpin_rel = NaN;
+end
+beat = T(T.window == "beat2", :);
+summary = struct('table', T, ...
+    't0_dV', rest.rel_diff_V, ...
+    'beat_dV_mean', mean(beat.rel_diff_V), ...
+    'beat_dV_min', min(beat.rel_diff_V), ...
+    'beat_dV_max', max(beat.rel_diff_V), ...
+    'U_raw_um_s', U_raw * 1e6, 'U_cross_um_s', U_cross * 1e6, ...
+    'dU_over_U', (U_cross - U_raw) / U_raw, ...
+    'spin_raw_Hz', S_raw / (2 * pi), 'spin_cross_Hz', S_cross / (2 * pi), ...
+    'dSpin_over_spin', dSpin_rel);
+writetable(T, fullfile(outdir, 'chlamy_reciprocity_cycle.csv'));
+fprintf(['[CYCLE] t=0 |dV|/|V| = %.3f%%\n', ...
+    '[CYCLE] beat 2 |dV|/|V|: mean %.3f%%, min %.3f%%, max %.3f%%\n', ...
+    '[CYCLE] beat-mean U_fwd %.2f -> %.2f um/s (%.3f%%)\n', ...
+    '[CYCLE] beat-mean spin %.4f -> %.4f Hz (%.3f%%)\n'], ...
+    100 * summary.t0_dV, ...
+    100 * summary.beat_dV_mean, 100 * summary.beat_dV_min, 100 * summary.beat_dV_max, ...
+    summary.U_raw_um_s, summary.U_cross_um_s, 100 * summary.dU_over_U, ...
+    summary.spin_raw_Hz, summary.spin_cross_Hz, 100 * summary.dSpin_over_spin);
+fprintf('[CYCLE] table: %s\n', fullfile(outdir, 'chlamy_reciprocity_cycle.csv'));
+end
+
+
+function [params, Z, f_Hz] = build_chlamy_audit_case(root, nolog)
+[params, Z] = chlamy_build_params(fullfile(root, 'configs', 'config_chlamy_biflagellate_gz.json'), nolog);
+S_fit = load(fullfile(root, 'chlamydomonas', 'data', 'fit_1p00A.mat'), 'fit');
+f_Hz = S_fit.fit.f_Hz;
+tab3d = chlamy_make_perp_envelope(S_fit.fit, struct( ...
+    'r_perp', 0.25, 'r_perp2', 0.05, 's_w', 0.20, ...
+    'delta_perp', pi/2, 'delta_perp2', pi/2));
+for kf = 1:2
+    params.am_cfg{kf} = struct('type', 'custom', ...
+        'fun', chlamy_table_moment_fun(tab3d, kf, struct( ...
+            'amp', 1.0 - 0.05 * (kf - 1), 'amp_perp', 3 - 2 * kf)));
+end
+[Z, params] = adaptive_basis_check(Z, params);
+end
+
+
+function [ph, Vraw, Vcross, Omraw, Omcross] = phase_motion(Z, params, t_dl)
+[L_raw, geom, hydro] = build_coupled_lin_sys(Z, params, 'full');
+L_cross = assemble_cross_sym_lin_sys(L_raw, params, hydro);
+[Vraw, zraw] = solve_motion(L_raw, geom, params, t_dl);
+[Vcross, zcross] = solve_motion(L_cross, geom, params, t_dl);
+Omraw = lab_omega(zraw, params.scales.T_0);
+Omcross = lab_omega(zcross, params.scales.T_0);
+ph = struct('rel_diff_V', norm(Vcross - Vraw) / max(norm(Vraw), eps), ...
+    'speed_um_s', norm(Vraw) * 1e6);
+end
+
+
+function [V_dim, zdot] = solve_motion(L_mat, geom, params, t_eval)
+N_segs = params.N_segments;
+M_pili = params.M_pili;
+n_state = size(L_mat, 1);
+R = zeros(n_state, 1);
+R(1:3) = -params.Eg * params.g_hat(:);
+row_off = 6;
+for k = 1:M_pili
+    N_k = N_segs(k);
+    rc_k = params.root_coupling{k};
+    [k1, k2, k3] = compute_pili_elastic_moments( ...
+        geom.d1_basis{k}, geom.d2_basis{k}, geom.d3_basis{k}, ...
+        N_k, params.sigma, params.kb0{k}, rc_k, ...
+        geom.d1N_basis{k}, geom.d2N_basis{k}, geom.d3N_basis{k});
+    idx_k = row_off + (1:3 * N_k)';
+    R(idx_k) = reshape([k1'; k2'; k3'], [], 1);
+    if ~strcmp(params.am_cfg{k}.type, 'off')
+        M_act = coupled_active_moment(t_eval, k, N_k, ...
+            geom.d1_basis{k}, geom.d2_basis{k}, geom.d3_basis{k}, ...
+            geom.d1N_basis{k}, geom.d2N_basis{k}, geom.d3N_basis{k}, ...
+            params.am_cfg{k}, rc_k);
+        R(idx_k) = R(idx_k) - M_act(:);
+    end
+    R(row_off + 1) = 0;
+    R(row_off + 2) = 0;
+    if strcmp(rc_k, 'clamped')
+        R(row_off + 3) = 0;
+    end
+    row_off = row_off + 3 * N_k;
+end
+zdot = L_mat \ R;
+V_dim = zdot(1:3) * params.scales.U_0;
+end
+
+
+function Om = lab_omega(zdot, T_0)
+% L\R returns lab-frame angular velocity in zdot(4:6), not a quaternion rate.
+Om = zdot(4:6) / T_0;
+end
+
+
+function row = phase_row(window, index, phase, ph, Vraw, Vcross, Omraw, Omcross)
+if nargin < 7
+    Vcross = Vraw;
+    Omraw = [0; 0; 0];
+    Omcross = Omraw;
+end
+row = table(string(window), index, phase, ph.rel_diff_V, ph.speed_um_s, ...
+    norm(Vraw) * 1e6, norm(Vcross - Vraw) * 1e6, norm(Omraw), norm(Omcross - Omraw), ...
+    'VariableNames', {'window', 'index', 'phase', 'rel_diff_V', 'speed_um_s', ...
+    'speed_raw_um_s', 'dV_um_s', 'omega_raw', 'dOmega'});
 end

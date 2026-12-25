@@ -21,6 +21,9 @@ function J = ode_coupled_jacobian(t, Z, params)
 %        (root segment handled individually for root-frame-coupled active
 %        moments; interior segments 3-coloured for local stencils, or
 %        column-wise for non-local traveling_wave moments).
+%      - Moment arm of a frozen thermal or background load,
+%        f_load - A*Q*z_dot, through frozen_load_moment and
+%        frozen_load_arm_blocks.  A and Q stay at the current state.
 %      - Exact linearised motor torque-speed feedback for free_torsion
 %        motorised pili.
 %      - Exact quaternion kinematics block d(dq/dt)/d(q, Omega).
@@ -74,9 +77,8 @@ else
     [lin_sys, geom] = build_coupled_lin_sys(Z, params);
     hydro = [];
 end
-
 %% Step 2: Baseline RHS R0 (full, for z_dot0) and R0_local (elastic+active only, for dR/dZ)
-[R0, R0_local, motor_info, rc] = assemble_rhs_vector( ...
+[R0, R0_local, motor_info, rc, load_info] = assemble_rhs_vector( ...
     t, geom, hydro, params, has_bg_flow, has_pili_thermal);
 
 %% Step 3: Factor lin_sys once and compute baseline z_dot0 (and motor sensitivities)
@@ -101,11 +103,24 @@ else
     z_dot0    = zdot_base + S_motor * tau_eff;
 end
 
+% In L(Z) * z_dot = R_el - B(Z) * f_load with L(Z) = -B(Z) * A(Z) * Q(Z),
+% freezing (A, Q) yields L * dz_dot/dZ = dR_el/dZ - dB/dZ * (f_load - AQ * z_dot0).
+if load_info.has_load
+    nB_l = 3 * params.N_body;
+    load_info.f_pili_lab = load_info.f_pili_lab - hydro.AQ_trans(nB_l+1:end, :) * z_dot0;
+    if ~isempty(hydro.AQ_twist_scalar)
+        load_info.m_pili_scalar = load_info.m_pili_scalar - hydro.AQ_twist_scalar * z_dot0;
+    end
+end
+
 %% Step 4: Sparse / 3-coloured dR/d(angles) (zero hydrodynamic recomputation)
 dR_dZ = zeros(n_state, n_ode);
 h     = 1e-7;
 row_off = 6;
 z_off   = 7;
+f_pos_l = 0;
+seg_pos_l = 0;
+has_cached_dN_step4 = isfield(geom, 'd1N_basis') && numel(geom.d1N_basis) >= M_pili;
 
 for k = 1:M_pili
     N_k    = N_segs(k);
@@ -114,8 +129,25 @@ for k = 1:M_pili
     ph0    = geom.pili_angles{k}.phi;
     ps0    = geom.pili_angles{k}.psi;
     r_idx  = row_off + (1 : 3*N_k);
-    rk0    = R0_local(r_idx);
     has_am = ~strcmp(params.am_cfg{k}.type, 'off');
+
+    % Frozen hydrodynamic / thermal centreline load moment vector M_vec_k
+    % (when background flow or Tier-2 pilus thermal force is active)
+    M_vec_k = [];
+    if load_info.has_load
+        n_fk = 3 * (N_k + 1);
+        f_k_lab = reshape(load_info.f_pili_lab(f_pos_l + (1:n_fk)), 3, N_k + 1)';
+        if ~isempty(load_info.m_pili_scalar)
+            m_k = load_info.m_pili_scalar(seg_pos_l + (1:N_k));
+        else
+            m_k = zeros(N_k, 1);
+        end
+        [M_vec_k, c_k] = frozen_load_moment( ...
+            f_k_lab, m_k, geom.d3_basis{k}, params.rot{k}, params.ell(k), N_k);
+        rk0 = eval_pilus_rhs(t, k, th0, ph0, ps0, N_k, params, rc_k, has_am, M_vec_k);
+    else
+        rk0 = R0_local(r_idx);
+    end
     % traveling_wave integrates from tip to root (non-local cumulative sum),
     % so perturb each segment individually.  Custom moments default to the
     % exact j=1 + 3-colour local path (e.g. Chlamydomonas tabulated drive);
@@ -133,13 +165,13 @@ for k = 1:M_pili
         else
             dy = h * max(abs(ps(1)), 1);  ps(1) = ps(1) + dy;  col = z_off + 2*N_k + 1;
         end
-        rk = eval_pilus_rhs(t, k, th, ph, ps, N_k, params, rc_k, has_am);
+        rk = eval_pilus_rhs(t, k, th, ph, ps, N_k, params, rc_k, has_am, M_vec_k);
         dR_dZ(r_idx, col) = (rk - rk0) / dy;
 
         if ~is_nonlocal_am && N_k >= 2
             % Segment j (j >= 2) only enters nodes j and j+1 in Kirchhoff
-            % curvature and node-local active moments -> stride-3 colouring
-            % is exact in 3 calls regardless of N_k.
+            % curvature, node-local active moments, and nodal director projection
+            % of frozen loads -> stride-3 colouring is exact in 3 calls regardless of N_k.
             for color = 0:2
                 js = (2 + color) : 3 : N_k;
                 if isempty(js)
@@ -153,7 +185,7 @@ for k = 1:M_pili
                 else
                     dys = h * max(abs(ps(js)), 1);  ps(js) = ps(js) + dys;  cols = z_off + 2*N_k + js;
                 end
-                rk = eval_pilus_rhs(t, k, th, ph, ps, N_k, params, rc_k, has_am);
+                rk = eval_pilus_rhs(t, k, th, ph, ps, N_k, params, rc_k, has_am, M_vec_k);
                 dr = rk - rk0;
                 for ii = 1:numel(js)
                     jj   = js(ii);
@@ -173,14 +205,46 @@ for k = 1:M_pili
                 else
                     dy = h * max(abs(ps(j)), 1);  ps(j) = ps(j) + dy;  col = z_off + 2*N_k + j;
                 end
-                rk = eval_pilus_rhs(t, k, th, ph, ps, N_k, params, rc_k, has_am);
+                rk = eval_pilus_rhs(t, k, th, ph, ps, N_k, params, rc_k, has_am, M_vec_k);
                 dR_dZ(r_idx, col) = (rk - rk0) / dy;
             end
         end
     end
 
-    row_off = row_off + 3 * N_k;
-    z_off   = z_off   + 3 * N_k;
+    % Analytical upper-triangular moment-arm derivative of frozen loads
+    % d(-B_k(Z) * [f_load; m_load .* d3]) / d(theta, phi) at fixed nodal directors
+    if load_info.has_load
+        if has_cached_dN_step4 && ~isempty(geom.d1N_basis{k})
+            d1N_u = geom.d1N_basis{k}(1:N_k, :);
+            d2N_u = geom.d2N_basis{k}(1:N_k, :);
+            d3N_u = geom.d3N_basis{k}(1:N_k, :);
+        else
+            [d1N_tmp, d2N_tmp, d3N_tmp] = compute_node_directors( ...
+                geom.d1_basis{k}, geom.d2_basis{k}, geom.d3_basis{k}, N_k);
+            d1N_u = d1N_tmp(1:N_k, :);
+            d2N_u = d2N_tmp(1:N_k, :);
+            d3N_u = d3N_tmp(1:N_k, :);
+        end
+        if strcmp(rc_k, 'free_torsion')
+            d3N_u(1, :) = geom.d3_basis{k}(1, :);
+        end
+        [dB_th, dB_ph] = frozen_load_arm_blocks( ...
+            th0, ph0, c_k, m_k, params.ell(k), N_k, d1N_u, d2N_u, d3N_u);
+        cols_th = z_off + (1:N_k);
+        cols_ph = z_off + N_k + (1:N_k);
+        dR_dZ(r_idx, cols_th) = dR_dZ(r_idx, cols_th) + dB_th;
+        dR_dZ(r_idx, cols_ph) = dR_dZ(r_idx, cols_ph) + dB_ph;
+        dR_dZ(row_off + 1, :) = 0;
+        dR_dZ(row_off + 2, :) = 0;
+        if strcmp(rc_k, 'clamped')
+            dR_dZ(row_off + 3, :) = 0;
+        end
+    end
+
+    f_pos_l   = f_pos_l   + 3 * (N_k + 1);
+    seg_pos_l = seg_pos_l + N_k;
+    row_off   = row_off   + 3 * N_k;
+    z_off     = z_off     + 3 * N_k;
 end
 
 %% Step 5: Single multi-RHS back-substitution for dz_dot / d(angles)
@@ -247,8 +311,8 @@ end
 
 %% ==================== Local Helper Functions ====================
 
-function rk = eval_pilus_rhs(t, k, th, ph, ps, N_k, params, rc_k, has_am)
-%EVAL_PILUS_RHS  Elastic + active moment rows for pilus k (no hydrodynamics)
+function rk = eval_pilus_rhs(t, k, th, ph, ps, N_k, params, rc_k, has_am, M_vec_k)
+%EVAL_PILUS_RHS  Elastic + active + frozen-load nodal projection rows for pilus k
     [d1b, d2b, d3b] = pili_directors(th, ph, ps);
     [d1N, d2N, d3N] = compute_node_directors(d1b, d2b, d3b, N_k);
     [k1, k2, k3]    = compute_pili_elastic_moments( ...
@@ -259,6 +323,16 @@ function rk = eval_pilus_rhs(t, k, th, ph, ps, N_k, params, rc_k, has_am)
                                       d1N, d2N, d3N, params.am_cfg{k}, rc_k);
         rk = rk - M_act(:);
     end
+    if nargin >= 10 && ~isempty(M_vec_k)
+        d3N_i = d3N(1:N_k, :);
+        if strcmp(rc_k, 'free_torsion')
+            d3N_i(1, :) = d3b(1, :);
+        end
+        M_proj = [sum(d1N(1:N_k, :) .* M_vec_k, 2), ...
+                  sum(d2N(1:N_k, :) .* M_vec_k, 2), ...
+                  sum(d3N_i          .* M_vec_k, 2)]';
+        rk = rk - M_proj(:);
+    end
     rk(1) = 0;
     rk(2) = 0;
     if strcmp(rc_k, 'clamped')
@@ -267,11 +341,17 @@ function rk = eval_pilus_rhs(t, k, th, ph, ps, N_k, params, rc_k, has_am)
 end
 
 
-function [R_global, R_local, mi, rc] = assemble_rhs_vector(t, geom, hydro, params, has_bg_flow, has_pili_thermal)
+function [R_global, R_local, mi, rc, load_info] = assemble_rhs_vector(t, geom, hydro, params, has_bg_flow, has_pili_thermal)
 %ASSEMBLE_RHS_VECTOR  Baseline R_global (full) and R_local (elastic+active only)
     N_segs = params.N_segments;
     M_pili = params.M_pili;
     n_state = 6 + 3 * sum(N_segs);
+    n_segs_all = sum(N_segs);
+    n_pili_nodes = n_segs_all + M_pili;
+
+    load_info = struct('has_load', has_pili_thermal || has_bg_flow, ...
+                       'f_pili_lab', zeros(3 * n_pili_nodes, 1), ...
+                       'm_pili_scalar', zeros(n_segs_all, 1));
 
     R_global = zeros(n_state, 1);
     R_global(1:3) = -params.Eg * params.g_hat(:);
@@ -368,14 +448,22 @@ function [R_global, R_local, mi, rc] = assemble_rhs_vector(t, geom, hydro, param
         pili_tau_in = [];
         if isfield(params, 'brown_pili_tau') && ~isempty(params.brown_pili_tau)
             pili_tau_in = params.brown_pili_tau;
+            load_info.m_pili_scalar = load_info.m_pili_scalar + pili_tau_in(:);
         end
+        load_info.f_pili_lab = load_info.f_pili_lab + ...
+            reshape(geom.R_body * params.brown_pili_force, [], 1);
         R_global = R_global - pili_thermal_rhs(params.brown_pili_force, ...
             geom.R_body, hydro.B_global, params, pili_tau_in, geom.d3);
     end
 
     if has_bg_flow
         u_bg = coupled_background_flow(geom.X_all, geom, params);
-        R_global = R_global - apply_Ainv_u_local(u_bg, hydro);
+        [back, Au_t, m_twist_bg] = apply_Ainv_u_local(u_bg, hydro);
+        load_info.f_pili_lab = load_info.f_pili_lab + Au_t(3*params.N_body+1:end);
+        if ~isempty(m_twist_bg)
+            load_info.m_pili_scalar = load_info.m_pili_scalar + m_twist_bg(:);
+        end
+        R_global = R_global - back;
     end
 
     row_off_bc = 6;
@@ -391,11 +479,12 @@ function [R_global, R_local, mi, rc] = assemble_rhs_vector(t, geom, hydro, param
 end
 
 
-function back = apply_Ainv_u_local(u_bg, hydro)
+function [back, Au_t, m_twist] = apply_Ainv_u_local(u_bg, hydro)
 %APPLY_AINV_U_LOCAL  Apply B_global * Ainv * u_bg using Block Schur or LU
     n_t = hydro.n_trans;
     u_t = u_bg(1:n_t);
     u_w = u_bg(n_t+1:end);
+    m_twist = zeros(0, 1);
 
     if isfield(hydro, 'block_schur') && ~isempty(hydro.block_schur)
         bs = hydro.block_schur;
@@ -403,7 +492,8 @@ function back = apply_Ainv_u_local(u_bg, hydro)
         u_t_bf = reshape(R' * reshape(u_t, 3, []), n_t, 1);
         if bs.nP == 0
             f_bf = bs.dM_BB \ u_t_bf;
-            back = hydro.B_global * reshape(R * reshape(f_bf, 3, []), n_t, 1);
+            Au_t = reshape(R * reshape(f_bf, 3, []), n_t, 1);
+            back = hydro.B_global * Au_t;
             return;
         end
         uB = u_t_bf(1:bs.nB);
@@ -445,7 +535,8 @@ function back = apply_Ainv_u_local(u_bg, hydro)
         end
         Au = [Au_t; hydro.D_twist * m_twist];
     else
-        Au = Ainv \ u_t;
+        Au_t = Ainv \ u_t;
+        Au   = Au_t;
     end
     back = hydro.B_global * Au;
 end

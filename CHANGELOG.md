@@ -10,7 +10,96 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [Unreleased]
+## [10.4.0] — 2026-12-25
+
+CPC submission release consolidating Jacobian/root-gap hardening, coupled
+body--flagellum reference benchmarks, and end-to-end Section 6 reproducibility.
+
+### Added
+
+- **Coupled body--flagellum free-swimming reference checks**
+  (`validation/cpc_body_filament_reference.m`, `validation/cpc_hu_chlamy.m`,
+  `validation/cpc_gutierrez_chlamy.m`,
+  `post_processing/plot_chlamy_reference_overview.py`): independent
+  prescribed-kinematics verification against Higdon / Phan-Thien et al. (1987)
+  helical propulsion, Hu et al. (2026) *C. reinhardtii* `Waveform1`, and
+  Gutierrez et al. (2025) Dryad gaits `1p00A` and `2p6B` (main Fig. 5,
+  Note S3.5).
+- **Root-gap sensitivity & body-mesh decoupling check**
+  (`validation/cpc_root_gap_sensitivity.m`,
+  `post_processing/plot_root_gap_sensitivity.py`): sweeps `root_gap_factor`
+  across `[0.1, 0.9]` on capsules and *C. reinhardtii* and decouples adaptive
+  root-gap shrinkage from body mesh refinement (Fig. S10, Note S3.5).
+- **Lagged-Jacobian & bent-frame diagnostics**
+  (`validation/cpc_lagged_jacobian_fallback.m`,
+  `validation/cpc_tier2_jacobian_check.m`,
+  `validation/cpc_tier2_trajectory_check.m`): automated fallback verification
+  (22nd built-in check in `run_cpc_tests.m`), deepest-bent-frame true-RHS
+  Jacobian check (`2.6e-6` relative residual at `0.468 s`), and optional
+  same-seed 10 s trajectory regression check.
+- **Reproducible Section 6.1/6.2 contrast exports**
+  (`validation/paper/paper_export_app_plotdata.m`, `reproduce_paper.m`): the
+  `plotdata` stage now writes `output/cpc_checks/ecoli_flow_decay.mat`
+  (18-frame phase-averaged pusher dipole strength \(A\), dipole centre
+  \(x_{\mathrm{dip}}\), three-ray velocity decay, and same-geometry local
+  Lighthill RFT & uncoupled rigid Johnson SBT benchmarks) and
+  `output/cpc_checks/cyano_rft_shielding.csv` (additive bare-capsule + Cox
+  1970 RFT shielding comparison), eliminating hardcoded reference numbers from
+  `post_processing/plot_cpc_paper_figures.py`.
+
+### Fixed
+
+- **Lagged Jacobian refresh** (`LaggedJacobian.m`, `run_simulation.m`):
+  an ordinary later request stays on `ode_coupled_jacobian`.  A dense
+  finite-difference Jacobian is built only when `ode15s` asks for a second
+  fresh Jacobian at the same time.  On the four-pilus Tier-2 case, seed
+  20261112, the 10 s integration then took 2 h 56 min with no
+  finite-difference Jacobian and a longest segment of 4.0 s.  The
+  2026-12-09 log of the previous code was 3 h 23 min, with a 19.7 s segment.
+  The same-seed state at 10 s differed by less than \(3\times10^{-4}\).
+
+### Changed
+
+- **Frozen-load Jacobian** (`ode_coupled_jacobian.m`,
+  `frozen_load_moment.m`, `frozen_load_arm_blocks.m`,
+  `cpc_elastica_uniform_flow.m`): the moment arm of a thermal force or a
+  background-flow traction is differentiated once and shared by the time
+  integrator and the elastica benchmark.
+- **Reviewer checks**: `run_cpc_tests` adds `lagged_fd_fallback` (22 built-in
+  checks, ~35–42 s; 26 total with the 4 external benchmarks).  When
+  `output/p01_timing_10s` and the archived `FourPili-Thermal-Full` results
+  are both present, it also checks that the same-seed drift stays within
+  \(1\times10^{-3}\).
+- **Ensemble pool** (`paper_cyano_thermal_ensemble.m`): `Workers` rebuilds an
+  existing pool whose process count does not match.
+- **Clamped root**: restored the first-order kinematic clamp. The first
+  segment angles \(\theta_1\), \(\phi_1\) and \(\psi_1\) are locked to the
+  body frame. Free torsion is unchanged.
+- **Root attachment**: restored a gap between the filament root and the
+  body surface,
+  \(d = f_{\mathrm{gap}}(\varepsilon_{\mathrm{body}}+\varepsilon_{\mathrm{pili}})\).
+  The default `root_gap_factor` is \(0.5\) and may be set by the user.
+  An absolute gap `dis` is rejected.
+- **Chlamydomonas reciprocity** (`cpc_reciprocity_audit.m`): the
+  cross-block velocity comparison now keeps the clamped-root moment, and
+  `Part = 'chlamy_cycle'` repeats it over the second beat.
+- **Brownian restart step and segment diagnostics** (`run_simulation.m`):
+  passes the previous successful segment's `median(diff(sol.x))` (clamped to
+  `[1e-6, 0.25] * seg_span`) as `ode15s` `'InitialStep'` across Brownian
+  restarts, clearing it after an Euler-basis rotation, timeout, or fallback
+  re-run. Records per-segment `results.segment_wall_s`,
+  `results.segment_ode_steps`, and `results.segment_t_end_s`.
+- **Summary-figure guard** (`run_simulation.m`): wraps summary figure
+  generation and export in `try`/`catch` (closing `fig_summary` on failure)
+  so a graphics export error cannot discard saved trajectory outputs.
+- **Publication figures & documentation** (`plot_cpc_paper_figures.py`,
+  `plot_cpc_external_checks.py`, `plot_nature_figures.py`): updated Fig. 8
+  (five retained arrangements with 3-D conformation strip), Fig. 9 (RFT/SBT
+  signed deviation chart with \(\eta_{\mathrm{swim}}\), dipole-centred decay,
+  and matched analytical point-dipole panel), and Fig. 10 (`f_beat_hz = 57.75`);
+  synced version `10.4.0` (`2026-12-25`) across `project_version.m`,
+  `CITATION.cff`, READMEs, user guides, theory docs, validation docs,
+  and HTML overview/presentation pages.
 
 ---
 

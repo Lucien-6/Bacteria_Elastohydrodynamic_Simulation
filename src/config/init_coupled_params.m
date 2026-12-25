@@ -67,10 +67,10 @@ function params = init_coupled_params(varargin)
 %      .logf, .logf_file     caller-facing logging handles
 %
 %  Note:
-%    'dis' (gap between body and pili root) is computed automatically
-%    as dis = 1.1 * (eps_body + r_pili/L_0) to ensure proper separation
-%    (it uses the physical radius, so the geometry does not depend on the
-%    hydrodynamic radius factor).
+%    The root is offset from the body surface by
+%    dis = root_gap_factor * (eps_body + eps_pili) * L_0.
+%    The default factor is 0.5.  eps_pili is the hydrodynamic
+%    regularisation length hydro_radius_factor * r_pili.
 %
 %    Pilus hydrodynamic radius: the regularisation length of a centreline
 %    line of regularised singularities is not the physical radius.  With the
@@ -130,6 +130,8 @@ addParameter(p, 'root_coupling', {}, @iscell);
 addParameter(p, 'motor_torque', {}, @iscell);
 addParameter(p, 'background_flow', struct('type','off'), @isstruct);
 addParameter(p, 'eps_body', [], @(x) isempty(x) || (isnumeric(x) && isscalar(x) && isfinite(x) && x > 0));
+addParameter(p, 'root_gap_factor', 0.5, ...
+    @(x) isnumeric(x) && isscalar(x) && isfinite(x) && x >= 0);
 addParameter(p, 'logf', @(varargin) fprintf(varargin{:}), @(x) isa(x, 'function_handle'));
 addParameter(p, 'logf_file', @(varargin) [], @(x) isa(x, 'function_handle'));
 parse(p, varargin{:});
@@ -370,12 +372,11 @@ end
 params.body_h_min  = h_min;
 params.body_h_mean = h_mean;
 
-%% Compute adaptive gap distance
-eps_pili_dimless = params.slenderness;   % physical radius: geometry independent of the hydrodynamic factor
-eps_body_dim     = params.eps_body * L_0;
-eps_pili_dim     = eps_pili_dimless * L_0;
-dis              = 1.1 * (eps_body_dim + eps_pili_dim);
-params.dim.dis   = dis;
+%% Root gap from the body surface
+%  eps_body and eps_pili are dimensionless.  The stored gap is in metres.
+params.root_gap_factor = p.Results.root_gap_factor;
+dis = params.root_gap_factor * (params.eps_body + params.epsilon) * L_0;
+params.dim.dis = dis;
 
 %% Build pili geometry (dispatch by geometry_mode)
 switch geometry_mode

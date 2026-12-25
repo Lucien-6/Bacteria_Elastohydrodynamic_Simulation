@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use BacEHD in your research, please cite it using this metadata."
 title: "BacEHD: Coupled Elastohydrodynamic and Brownian Simulation of Rigid Cell Bodies with Flexible Pili and Flagella"
 short-title: "BacEHD"
-version: "10.3.2"
-date-released: "2026-12-09"
+version: "10.4.0"
+date-released: "2026-12-25"
 license: "MIT"
 type: software
 repository-code: "https://github.com/Lucien-6/Bacteria_Elastohydrodynamic_Simulation"
@@ -11,7 +11,7 @@ doi: "10.5281/zenodo.21722633"
 identifiers:
   - type: doi
     value: "10.5281/zenodo.25015083"
-    description: "Version 10.3.2"
+    description: "Version 10.3.2 archive"
 authors:
   - family-names: "Lu"
     given-names: "Shangping"

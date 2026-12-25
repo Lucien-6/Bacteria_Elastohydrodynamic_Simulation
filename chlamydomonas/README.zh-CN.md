@@ -17,7 +17,7 @@
 ```text
 <project_root>/
 ├── configs/
-│   └── config_chlamy_biflagellate_gz.json   # 权威双鞭毛配置（5×4 µm 椭球体，13° 根部附着）
+│   └── config_chlamy_biflagellate_gz.json   # 权威双鞭毛配置（10×8 µm 长椭球体，半轴 5×4 µm，13° 根部附着）
 ├── geometry/
 │   ├── chlamy_body_spheroid.csv             # 长椭球胞体表面点云（400 个 Riesz 采样点）
 │   ├── chlamy_flagellum_ccw_gz.csv          # +Y 侧鞭毛实测平均静息形状（L = 11.70 µm）
@@ -43,7 +43,7 @@
     │   ├── run_planar_sym50.m               # 一键运行：纯平面全对称 50 拍参考案例
     │   └── run_planar_a75f75.m              # 一键运行：纯平面振幅/频率不对称对照（1.0 s）
     ├── plotting/
-    │   ├── plot_measured_gait_1p00A.py      # 绘制 1p00 A 实测实验步态图
+    │   ├── plot_measured_gait_1p00A.py      # 绘制 1p00A 实测实验步态图
     │   └── plot_gait_comparison_sym50.py    # 对比 SYM50 模拟与实测步态
     └── Refers/                              # 参考文献与 Dryad 实验波形原始数据
 ```
@@ -151,7 +151,7 @@ Get-Content output\Chlamy-3D-Helix-2s\progress.txt
 
 ### 3.3 平面主驱动 \(q_{\parallel,k}(s, t)\)（双波数 1ω+2ω 测量拟合）
 
-来自实测细胞 `1p00 A`（\(f = 57.75\,\text{Hz}\)）精确逆问题反演的紧致解析拟合（`chlamydomonas/data/fit_1p00A.mat`，单位 \(EI/L_k\)）：
+来自实测细胞 `1p00A`（\(f = 57.75\,\text{Hz}\)）精确逆问题反演的紧致解析拟合（`chlamydomonas/data/fit_1p00A.mat`，单位 \(EI/L_k\)）：
 
 \[
 q_{\parallel,k}(s, t) = (-1)^{k-1}\Big\{ c_0(s) + \alpha_k\big[A(s)\cos(\omega t + \phi(s)) + B(s)\cos(2\omega t + 2\phi(s) + \delta(s))\big] \Big\}

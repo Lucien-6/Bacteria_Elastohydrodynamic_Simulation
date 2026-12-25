@@ -17,7 +17,7 @@ The module separates tracked input data, reusable physics engines, one-click cas
 ```text
 <project_root>/
 ├── configs/
-│   └── config_chlamy_biflagellate_gz.json   # Authoritative biflagellate JSON (5×4 µm body, 13° roots)
+│   └── config_chlamy_biflagellate_gz.json   # Authoritative biflagellate JSON (10×8 µm body, 5×4 µm semi-axes, 13° roots)
 ├── geometry/
 │   ├── chlamy_body_spheroid.csv             # Prolate spheroid body surface (400 Riesz points)
 │   ├── chlamy_flagellum_ccw_gz.csv          # +Y flagellum measured mean rest shape (L = 11.70 µm)
@@ -43,7 +43,7 @@ The module separates tracked input data, reusable physics engines, one-click cas
     │   ├── run_planar_sym50.m               # One-click coplanar symmetric reference (50 beats)
     │   └── run_planar_a75f75.m              # One-click coplanar amp/freq asymmetry control (1.0 s)
     ├── plotting/
-    │   ├── plot_measured_gait_1p00A.py      # Plot measured experimental gait of cell 1p00 A
+    │   ├── plot_measured_gait_1p00A.py      # Plot measured experimental gait of cell 1p00A
     │   └── plot_gait_comparison_sym50.py    # Compare SYM50 simulation against measured gait
     └── Refers/                              # Reference papers & Dryad experimental waveforms
 ```
@@ -151,7 +151,7 @@ At balance node \(j \in \{2,\dots,N_{\mathrm{seg}}\}\) (dimensionless arc length
 
 ### 3.3 In-Plane Dual-Wavenumber Drive \(q_{\parallel,k}(s,t)\)
 
-Fitted to the exact inverse solution of cell `1p00 A` at \(f = 57.75\,\text{Hz}\) (`chlamydomonas/data/fit_1p00A.mat`, units of \(EI/L_k\)):
+Fitted to the exact inverse solution of cell `1p00A` at \(f = 57.75\,\text{Hz}\) (`chlamydomonas/data/fit_1p00A.mat`, units of \(EI/L_k\)):
 
 \[
 q_{\parallel,k}(s, t) = (-1)^{k-1}\Big\{ c_0(s) + \alpha_k\big[A(s)\cos(\omega t + \phi(s)) + B(s)\cos(2\omega t + 2\phi(s) + \delta(s))\big] \Big\}

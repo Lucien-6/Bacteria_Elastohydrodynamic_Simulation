@@ -48,6 +48,7 @@ function summary = cpc_elastica_uniform_flow(varargin)
 
 ip = inputParser;
 addParameter(ip, 'OutDir', '');
+addParameter(ip, 'SweepOnly', false);
 parse(ip, varargin{:});
 
 root = fileparts(fileparts(mfilename('fullpath')));
@@ -182,6 +183,10 @@ for i = 1:n_eta
     end
 end
 T_sweep = vertcat(sweep_rows{:});
+if ip.Results.SweepOnly
+    summary = struct('sweep', T_sweep);
+    return;
+end
 
 % Fit high-eta power-law exponent on eta >= 50: y_tip ~ C * eta^p
 mask_hi = T_sweep.eta_cyl >= 50;
@@ -508,10 +513,34 @@ function J = fixed_body_jacobian(~, Z, params)
     n_ode = numel(Z);
     dL_pp = decomposition(lin_sys(7:end, 7:end), 'lu', 'CheckCondition', false);
 
+    % Frozen hydrodynamic background-flow load minus instantaneous viscous load
+    u_bg = coupled_background_flow(geom.X_all, geom, params);
+    [back, Au_t, m_twist] = apply_Ainv_u_fixed(u_bg, hydro);
+    [k1_0, k2_0, k3_0] = compute_pili_elastic_moments( ...
+        geom.d1_basis{1}, geom.d2_basis{1}, geom.d3_basis{1}, ...
+        N_k, params.sigma, params.kb0{1}, 'clamped', ...
+        geom.d1N_basis{1}, geom.d2N_basis{1}, geom.d3N_basis{1});
+    R_p0 = reshape([k1_0'; k2_0'; k3_0'], [], 1) - back(7:end);
+    zdot_p = dL_pp \ R_p0;
+    z_dot0 = [zeros(6, 1); zdot_p];
+
+    f_eff_lab = Au_t(3*params.N_body + 1 : end) - hydro.AQ_trans(3*params.N_body + 1 : end, :) * z_dot0;
+    f_k_lab = reshape(f_eff_lab, 3, N_k + 1)';
+    if isempty(m_twist)
+        m_k = zeros(N_k, 1);
+    else
+        m_k = m_twist(:);
+    end
+    if ~isempty(hydro.AQ_twist_scalar)
+        m_k = m_k - hydro.AQ_twist_scalar * z_dot0;
+    end
+    [M_vec_k, c_k] = frozen_load_moment( ...
+        f_k_lab, m_k(:), geom.d3_basis{1}, params.rot{1}, params.ell(1), N_k);
+
     th0 = geom.pili_angles{1}.theta;
     ph0 = geom.pili_angles{1}.phi;
     ps0 = geom.pili_angles{1}.psi;
-    rk0 = eval_elastic_only(th0, ph0, ps0, N_k, params);
+    rk0 = eval_elastic_only(th0, ph0, ps0, N_k, params, M_vec_k);
 
     dR_dp = zeros(3 * N_k, 3 * N_k);
     h = 1e-7;
@@ -525,7 +554,7 @@ function J = fixed_body_jacobian(~, Z, params)
         else
             dy = h * max(abs(ps(1)), 1); ps(1) = ps(1) + dy; col = 2*N_k + 1;
         end
-        dR_dp(:, col) = (eval_elastic_only(th, ph, ps, N_k, params) - rk0) / dy;
+        dR_dp(:, col) = (eval_elastic_only(th, ph, ps, N_k, params, M_vec_k) - rk0) / dy;
 
         for color = 0:2
             js = (2 + color) : 3 : N_k;
@@ -538,7 +567,7 @@ function J = fixed_body_jacobian(~, Z, params)
             else
                 dys = h * max(abs(ps(js)), 1); ps(js) = ps(js) + dys; cols = 2*N_k + js;
             end
-            dr = eval_elastic_only(th, ph, ps, N_k, params) - rk0;
+            dr = eval_elastic_only(th, ph, ps, N_k, params, M_vec_k) - rk0;
             for ii = 1:numel(js)
                 jj   = js(ii);
                 n_lo = max(2, jj);
@@ -549,10 +578,17 @@ function J = fixed_body_jacobian(~, Z, params)
         end
     end
 
+    d1N_u = geom.d1N_basis{1}(1:N_k, :);
+    d2N_u = geom.d2N_basis{1}(1:N_k, :);
+    d3N_u = geom.d3N_basis{1}(1:N_k, :);
+    [dB_th, dB_ph] = frozen_load_arm_blocks( ...
+        th0(:), ph0(:), c_k, m_k(:), params.ell(1), N_k, d1N_u, d2N_u, d3N_u);
+    dR_dp(:, 1:N_k) = dR_dp(:, 1:N_k) + dB_th;
+    dR_dp(:, N_k + (1:N_k)) = dR_dp(:, N_k + (1:N_k)) + dB_ph;
+    dR_dp(1:3, :) = 0;   % clamped root rows stay kinematic
+
     J = zeros(n_ode, n_ode);
     J(8:end, 8:end) = dL_pp \ dR_dp;
-    % Keep hydro referenced (no unused warning)
-    if isempty(hydro), return; end
 end
 
 
@@ -585,20 +621,27 @@ function R_p = assemble_pili_rhs_only(geom, hydro, params)
 end
 
 
-function rk = eval_elastic_only(th, ph, ps, N_k, params)
+function rk = eval_elastic_only(th, ph, ps, N_k, params, M_vec_k)
     [d1b, d2b, d3b] = pili_directors(th, ph, ps);
     [d1N, d2N, d3N] = compute_node_directors(d1b, d2b, d3b, N_k);
     [k1, k2, k3] = compute_pili_elastic_moments( ...
         d1b, d2b, d3b, N_k, params.sigma, params.kb0{1}, 'clamped', d1N, d2N, d3N);
     rk = reshape([k1'; k2'; k3'], [], 1);
+    if nargin >= 6 && ~isempty(M_vec_k)
+        M_proj = [sum(d1N(1:N_k, :) .* M_vec_k, 2), ...
+                  sum(d2N(1:N_k, :) .* M_vec_k, 2), ...
+                  sum(d3N(1:N_k, :) .* M_vec_k, 2)]';
+        rk = rk - M_proj(:);
+    end
     rk(1:3) = 0;
 end
 
 
-function [back, Au_t] = apply_Ainv_u_fixed(u_bg, hydro)
+function [back, Au_t, m_twist] = apply_Ainv_u_fixed(u_bg, hydro)
     n_t = hydro.n_trans;
     u_t = u_bg(1:n_t);
     u_w = u_bg(n_t+1:end);
+    m_twist = zeros(0, 1);
 
     if isfield(hydro, 'block_schur') && ~isempty(hydro.block_schur)
         bs = hydro.block_schur;

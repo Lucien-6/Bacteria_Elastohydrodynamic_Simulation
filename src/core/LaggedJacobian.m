@@ -1,13 +1,12 @@
 classdef LaggedJacobian < handle
-%LAGGEDJACOBIAN  Lagged (re-used) finite-difference Jacobian for ode15s
+%LAGGEDJACOBIAN  Lagged Jacobian for Brownian ode15s restarts
 %
 %  Description:
-%    ode15s evaluates a dense finite-difference Jacobian (n_ode extra RHS
-%    calls) every time it is started.  A Brownian run restarts ode15s at
-%    every dt_B node, so this fixed cost dominates (70-85 % of the run time
-%    of a 4-pilus case).  This handle class keeps the last exact
-%    finite-difference Jacobian and hands it back to ode15s at the start of
-%    the following segments.
+%    A Brownian run restarts ode15s at every dt_B node.  This handle class
+%    keeps the last Jacobian and hands it back at the start of the following
+%    segments.  Refreshes use fast_jac_fun when it is supplied
+%    (ode_coupled_jacobian in the production runs) and fall back to a dense
+%    finite-difference Jacobian only in the case below.
 %
 %  Mathematical status:
 %    ode15s uses the Jacobian only inside the modified-Newton iteration
@@ -16,19 +15,22 @@ classdef LaggedJacobian < handle
 %    it does not change the discrete equations that the iteration solves
 %    nor the local error control.  The solution therefore differs from the
 %    fresh-Jacobian solution only at the level of the Newton / integration
-%    tolerance.  If Newton fails with a stale J, ode15s asks for J again
-%    within the same call; that second request is answered with a freshly
-%    computed exact finite-difference Jacobian (refresh on demand).
+%    tolerance.
 %
 %  Refresh policy:
-%    - first request of a segment      : cached J (if any, and not too old)
-%    - second or later request          : fresh exact J   (Newton failed)
-%    - cache age >= max_age nodes       : fresh exact J   (the cache is
-%                                         therefore used for at most
-%                                         max_age - 1 following nodes)
-%    - after invalidate()               : fresh exact J   (Euler-basis
-%                                         rotation re-parameterises the
-%                                         pilus angles)
+%    - first request of a segment       : cached J (if any, and not too old)
+%    - later request at a new time      : fast_jac_fun, or finite differences
+%                                         when no fast Jacobian is supplied
+%    - second fresh request at the same : finite-difference Jacobian (the
+%      time                           fast Jacobian at that state did not
+%                                         converge)
+%    - cache age >= max_age nodes       : fresh J (the cache is therefore
+%                                         used for at most max_age - 1
+%                                         following nodes)
+%    - after invalidate()               : fresh J (an Euler-basis rotation
+%                                         re-parameterises the pilus angles)
+%    A segment that still errors, or stops before its target without an
+%    event, is re-run by run_simulation with the default Jacobian.
 %
 %  Usage (see run_simulation.m):
 %    jc = LaggedJacobian(50);
@@ -37,6 +39,9 @@ classdef LaggedJacobian < handle
 %
 %  Author:  Lucien (lucien-6@qq.com)
 %  Created: 2026-10-09
+%  Updated: 2026-12-18 — finite differences only on a second fresh request
+%                        at the same time; ordinary refreshes stay on
+%                        fast_jac_fun.
 
     properties
         max_age = 50;            % maximum age of the cache [Brownian nodes]
@@ -56,6 +61,8 @@ classdef LaggedJacobian < handle
         n_fallback       = 0;    % segments re-run with the default Jacobian
         n_fd_rhs         = 0;    % RHS calls spent on finite differences
         n_fast_jac       = 0;    % fresh Jacobians computed via fast_jac_fun
+        last_fast_t      = NaN;  % time of most recent fast_jac_fun evaluation
+        same_t_fast_count = 0;   % fast evaluations at last_fast_t
     end
 
     methods
@@ -80,6 +87,8 @@ classdef LaggedJacobian < handle
                 obj.fast_jac_fun = fast_jac_fun;
             end
             obj.calls_in_segment = 0;
+            obj.last_fast_t = NaN;
+            obj.same_t_fast_count = 0;
         end
 
         function tick(obj)
@@ -93,12 +102,16 @@ classdef LaggedJacobian < handle
                 obj.n_invalidated = obj.n_invalidated + 1;
             end
             obj.cache = [];
+            obj.last_fast_t = NaN;
+            obj.same_t_fast_count = 0;
         end
 
         function noteFallback(obj)
         %NOTEFALLBACK  Record that a segment was re-run with default Jacobian.
             obj.n_fallback = obj.n_fallback + 1;
             obj.cache = [];
+            obj.last_fast_t = NaN;
+            obj.same_t_fast_count = 0;
         end
 
         function J = evaluate(obj, t, y)
@@ -114,17 +127,28 @@ classdef LaggedJacobian < handle
                 elseif too_old && ~isempty(obj.cache)
                     obj.n_age_refresh = obj.n_age_refresh + 1;
                 end
-                % Use fast_jac_fun for normal refreshes; if Newton still
-                % requests a 3rd Jacobian within the same segment, escalate
-                % to exact finite differences as a built-in safety net.
-                use_fast = ~isempty(obj.fast_jac_fun) && (obj.calls_in_segment <= 2);
+                % Use fast_jac_fun for normal refreshes; only escalate to
+                % exact finite differences if Newton requests a second fresh
+                % Jacobian at the exact same time t (meaning fast_jac_fun at
+                % t failed to converge).
+                at_same_t = isfinite(obj.last_fast_t) && ...
+                    abs(t - obj.last_fast_t) <= 1e-12 * max(1, abs(t));
+                use_fast = ~isempty(obj.fast_jac_fun) && (~at_same_t || obj.same_t_fast_count < 1);
                 if use_fast
                     Jn = obj.fast_jac_fun(t, y);
                     obj.n_fast_jac = obj.n_fast_jac + 1;
+                    if at_same_t
+                        obj.same_t_fast_count = obj.same_t_fast_count + 1;
+                    else
+                        obj.last_fast_t = t;
+                        obj.same_t_fast_count = 1;
+                    end
                 else
                     f0 = obj.rhs_fun(t, y);
                     Jn = LaggedJacobian.fd_jacobian(obj.rhs_fun, t, y, f0);
                     obj.n_fd_rhs = obj.n_fd_rhs + 1 + numel(y);
+                    obj.last_fast_t = NaN;
+                    obj.same_t_fast_count = 0;
                 end
                 if ~all(isfinite(Jn(:)))
                     error('LaggedJacobian:NonFinite', ...

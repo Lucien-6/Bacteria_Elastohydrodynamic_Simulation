@@ -3,8 +3,8 @@
 English | [中文](USER_GUIDE.zh-CN.md)
 
 > **Author:** Shangping Lu (Lucien, [lucien-6@qq.com](mailto:lucien-6@qq.com))  
-> **Version:** 10.3.2
-> **Updated:** 2026-12-09
+> **Version:** 10.4.0
+> **Updated:** 2026-12-25
 
 This guide is for running simulations, choosing the right configuration path, finding outputs, and post-processing completed cases. For model equations and derivations, see [`docs/theory.md`](docs/theory.md). For release history, see [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -94,6 +94,8 @@ A typical top-level layout includes:
 - `material`, `fluid`, `simulation`, `brownian`, `output`, `flowfield`, `background_flow`
 
 The `material` section also accepts the optional key `hydro_radius_factor` (default `sqrt(2)`, also `cfg.hydro_radius_factor`): the pilus hydrodynamic regularisation length is `eps_pili = hydro_radius_factor * r_pili`, while the bending stiffness always uses the physical `r_pili`. `sqrt(2)` reproduces the no-slip-cylinder twist drag exactly and the translational mobility within about 3 %; `sqrt(e)` makes the translation exact; `1` reproduces versions up to 8.5.1. Values outside [1, 3] raise a validation warning.
+
+The root-to-surface gap is `root_gap_factor * (eps_body + eps_pili)`. Set `body.root_gap_factor` in parametric JSON, `custom_geometry.root_gap_factor` in custom JSON, or `cfg.root_gap_factor`. The default is `0.5`. The factor must be finite and `>= 0`.
 
 ### Configuration Enumerations (from code)
 
@@ -353,22 +355,27 @@ and at least one pilus.
   (`docs/theory.md` §10.4 gives the numbers).  Raising `pili_mode_orders`
   to 3 needs `dt_B` of about 0.0005 s.
 
-**Lagged Jacobian (v8.5.1).**  Brownian runs restart `ode15s` at every
+**Lagged Jacobian (v8.5.1, refresh rule tightened 2026-12-18).**  Brownian runs restart `ode15s` at every
 `dt_B` node, and every restart used to pay a dense finite-difference
 Jacobian (`n_ode` extra right-hand-side evaluations, 70–85 % of the run time
-of a four-pilus case).  Since v8.5.1 the last exact Jacobian is re-used
+of a four-pilus case).  Since v8.5.1 the last Jacobian is re-used
 ([`src/core/LaggedJacobian.m`](src/core/LaggedJacobian.m)): it enters only the
 Newton iteration matrix of the implicit step, so the solution stays within the
-integration tolerance of the previous result while a Brownian node costs about
-2–3.7× less (1 pilus ≈ 1.4×).  A fresh exact Jacobian is computed when
-`ode15s` asks for one again within the same call (Newton failure), after an
-Euler-basis rotation, and when the cache is 50 nodes old.  If a lagged
-segment errors or stops prematurely it is re-run with the default Jacobian.
-The `[JAC]` lines of `simulation.log` and `results.jacobian_reuse` report the
-counters (`n_fresh`, `n_lagged`, `n_on_demand`, `n_invalidated`,
-`n_fallback`).  Runtime-only options (not in JSON): `cfg.jacobian_reuse`
-(default `true`; `false` reproduces v8.5.0 bit-for-bit) and
-`cfg.jacobian_max_age` (default 50 nodes).  Deterministic runs are unaffected.
+integration tolerance of a fresh-Jacobian run.  Ordinary refreshes use
+[`ode_coupled_jacobian`](src/core/ode_coupled_jacobian.m), including the moment
+arm of a frozen thermal or background load.  A dense finite-difference
+Jacobian is built only when `ode15s` requests a second fresh Jacobian at the
+same time.  The cache is also refreshed after an Euler-basis rotation and when
+it is 50 nodes old.  If a lagged segment errors or stops prematurely it is
+re-run with the default Jacobian.  On the four-pilus Tier-2 case (seed
+20261112, 10 s) this took 2 h 56 min with no finite-difference Jacobian and a
+longest segment of 4.0 s, compared with 3 h 23 min and a 19.7 s segment in
+the 2026-12-09 log.  The `[JAC]` lines of `simulation.log` and
+`results.jacobian_reuse` report the counters (`n_fresh`, `n_lagged`,
+`n_on_demand`, `n_invalidated`, `n_fallback`, `n_fd_rhs`).  Runtime-only
+options (not in JSON): `cfg.jacobian_reuse` (default `true`; `false`
+reproduces v8.5.0 bit-for-bit) and `cfg.jacobian_max_age` (default 50 nodes).
+Deterministic runs are unaffected.
 
 When Brownian dynamics are enabled, the realized seed is saved in `config.json`, `brownian_rng_seed.txt`, `simulation.log`, and `simulation_results.mat`.  It seeds a run-local stream, so cache creation and unrelated calls to MATLAB's global random stream cannot change the trajectory.
 

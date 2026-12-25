@@ -54,6 +54,12 @@ switch cfg.geometry_mode
         if isfield(cfg, 'eps_body') && ~isempty(cfg.eps_body)
             j.custom_geometry.eps_body = cfg.eps_body;
         end
+        if isfield(cfg, 'root_gap_factor') && ~isempty(cfg.root_gap_factor)
+            j.custom_geometry.root_gap_factor = cfg.root_gap_factor;
+        end
+        if isfield(j.custom_geometry, 'dis')
+            j.custom_geometry = rmfield(j.custom_geometry, 'dis');
+        end
         if isfield(cfg, 'initial_orientation') && ~isempty(cfg.initial_orientation)
             j.custom_geometry.initial_orientation = cfg.initial_orientation;
         end
@@ -96,6 +102,9 @@ switch cfg.geometry_mode
         j.body.alpha_0    = cfg.alpha_0;
         if isfield(cfg, 'eps_body') && ~isempty(cfg.eps_body)
             j.body.eps_body = cfg.eps_body;
+        end
+        if isfield(cfg, 'root_gap_factor') && ~isempty(cfg.root_gap_factor)
+            j.body.root_gap_factor = cfg.root_gap_factor;
         end
 
         % Pili: convert [8 x M] matrix back to struct array (or cell array if heterogeneous)

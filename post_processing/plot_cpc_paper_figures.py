@@ -201,8 +201,298 @@ def fig_parallel_and_gpu() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Main Fig. 11: Application 1 — Cyanobacterial Pili Sedimentation, Shear & Thermal (170 mm)
+# New Main Fig. 6: Combined Operator, End-to-End, parfor, & GPU Scaling (170 mm)
 # ---------------------------------------------------------------------------
+def fig_performance_combined() -> None:
+    ops = pd.read_csv(CPC_DIR / "performance_benchmark_operators.csv")
+    e2e = pd.read_csv(CPC_DIR / "performance_benchmark_e2e.csv")
+    par = pd.read_csv(CPC_DIR / "parallel_scaling_benchmark.csv")
+    flw = pd.read_csv(CPC_DIR / "flowfield_gpu_benchmark.csv")
+
+    p1t = par[par["blas_threads_per_worker"] == 1].sort_values("n_workers")
+    pdef = par[par["mode"] == "serial_default_blas"].iloc[0]
+
+    apply_cpc_style()
+    fig, ax_grid = plt.subplots(
+        2, 2, figsize=(W170, 112 * MM), layout="constrained",
+    )
+    ax_a, ax_b = ax_grid[0, 0], ax_grid[0, 1]
+    ax_c, ax_d = ax_grid[1, 0], ax_grid[1, 1]
+
+    # (a) Single-call RHS (Block Schur) and Jacobian (3-colour) speedups
+    xpos = np.arange(len(ops))
+    w = 0.36
+    short_labels = [
+        f"M={int(r.M_pili)}\nN={int(r.N_body_actual)}" for _, r in ops.iterrows()
+    ]
+    b1 = ax_a.bar(
+        xpos - w / 2, ops["rhs_speedup"], width=w,
+        color=BLUE, edgecolor=CHARCOAL, linewidth=0.4, label="RHS (Block Schur)",
+    )
+    b2 = ax_a.bar(
+        xpos + w / 2, ops["jac_speedup"], width=w,
+        color=ORANGE, edgecolor=CHARCOAL, linewidth=0.4, label="Jacobian (3-colour)",
+    )
+    ax_a.axhline(1.0, color=GREY, lw=0.6, ls="--", zorder=0)
+    ax_a.set_yscale("log")
+    ax_a.set_xticks(xpos)
+    ax_a.set_xticklabels(short_labels, fontsize=6.4)
+    ax_a.set_ylabel("Speedup vs legacy dense + FD")
+    ax_a.set_ylim(0.8, max(float(ops["jac_speedup"].max()) * 3.0, 150.0))
+    ax_a.legend(loc="upper left", fontsize=6.2, handlelength=1.2)
+    for bar_i, bar in enumerate(list(b1) + list(b2)):
+        h = bar.get_height()
+        dx_pt = -1.8 if bar_i < len(b1) else 1.8
+        ax_a.annotate(
+            f"{h:.0f}x" if h >= 10 else f"{h:.1f}x",
+            xy=(bar.get_x() + bar.get_width() / 2, h),
+            xytext=(dx_pt, 2.5),
+            textcoords="offset points",
+            ha="center",
+            va="bottom",
+            fontsize=6.1,
+            color=CHARCOAL,
+        )
+    polish_ax(ax_a, log_clean=True)
+
+    # (b) End-to-end ODE integration wall-clock times & speedups
+    xe = np.arange(len(e2e))
+    w_e = 0.33
+    off_e = 0.19
+    e_labels = ["Det. settling\n(1 pilus, 0.5 s)", "Brownian\n(1 pilus, 0.2 s)"]
+    if len(e2e) != 2:
+        e_labels = [str(x) for x in e2e["case_id"]]
+    ax_b.bar(
+        xe - off_e, e2e["wall_legacy_s"], width=w_e,
+        color=REF, edgecolor=CHARCOAL, linewidth=0.4, label="Legacy (dense + FD)",
+    )
+    ax_b.bar(
+        xe + off_e, e2e["wall_v10_s"], width=w_e,
+        color=BLUE, edgecolor=CHARCOAL, linewidth=0.4, label="BacEHD (Schur + 3-colour)",
+    )
+    ax_b.set_xticks(xe)
+    ax_b.set_xticklabels(e_labels, fontsize=6.6)
+    ax_b.set_xlim(-0.52, len(e2e) - 0.38)
+    ax_b.set_ylabel("Wall-clock time (s)")
+    ax_b.set_ylim(0, float(e2e["wall_legacy_s"].max()) * 1.28)
+    ax_b.legend(loc="upper left", fontsize=6.2, handlelength=1.2)
+    for idx, (_, row) in enumerate(e2e.iterrows()):
+        ax_b.annotate(
+            f"{row.speedup:.1f}x\ndiff {row.end_pos_rel_diff:.1e}",
+            xy=(idx + off_e, row.wall_v10_s),
+            xytext=(3, 3),
+            textcoords="offset points",
+            ha="center",
+            va="bottom",
+            fontsize=6.1,
+            color=CHARCOAL,
+        )
+    polish_ax(ax_b)
+
+    # (c) Multi-worker parfor strong scaling speedup (with parallel efficiency annotated)
+    w_par = p1t["n_workers"].to_numpy(dtype=float)
+    sp_par = p1t["speedup_vs_1w1t"].to_numpy(dtype=float)
+    eff_par = p1t["efficiency_pct"].to_numpy(dtype=float)
+    ax_c.plot(w_par, w_par, color=GREY, ls="--", lw=0.85, label="Ideal linear")
+    ax_c.plot(
+        w_par, sp_par, color=BLUE, lw=1.2,
+        label="parfor (1 BLAS/worker)", **marker_style(BLUE, "o", size=4.6),
+    )
+    sp_serial24 = float(pdef["speedup_vs_1w1t"])
+    ax_c.plot(
+        [1.0], [sp_serial24], lw=0,
+        label="Serial (24 BLAS threads)", **marker_style(ORANGE, "s", size=4.8),
+    )
+    ax_c.annotate(
+        f"{sp_serial24:.2f}x", xy=(1.0, sp_serial24), xytext=(-1, 5),
+        textcoords="offset points", ha="left", va="bottom",
+        fontsize=6.0, color=ORANGE, fontweight="bold",
+    )
+    ann_cfg = {
+        2: (5, -2, "left", "top"),
+        4: (5, -2, "left", "top"),
+        8: (4, -3, "left", "top"),
+        16: (-4, 5, "right", "bottom"),
+    }
+    for xi, yi, ev in zip(w_par, sp_par, eff_par):
+        xi_i = int(round(xi))
+        if xi_i in ann_cfg:
+            dx_pt, dy_pt, ha_a, va_a = ann_cfg[xi_i]
+            ax_c.annotate(
+                f"{yi:.2f}x ({ev:.0f}%)", xy=(xi, yi), xytext=(dx_pt, dy_pt),
+                textcoords="offset points", ha=ha_a, va=va_a,
+                fontsize=6.1, color=NAVY, fontweight="bold",
+            )
+    ax_c.set_xlabel("Number of parfor workers")
+    ax_c.set_ylabel("Speedup vs 1 worker (1 BLAS)")
+    ax_c.set_xticks([1, 2, 4, 8, 16])
+    ax_c.set_xlim(0.2, 17.6)
+    ax_c.set_ylim(-0.8, 17.5)
+    ax_c.legend(loc="upper left", fontsize=6.1, handlelength=1.4)
+    polish_ax(ax_c)
+
+    # (d) 12-frame E. coli 3-plane flow-field reconstruction stacked wall time
+    xf = np.arange(len(flw))
+    f_t = flw["force_s"].to_numpy(dtype=float)
+    v_t = flw["velocity_s"].to_numpy(dtype=float)
+    s_t = flw["streamlines_s"].to_numpy(dtype=float)
+    tot = flw["total_s"].to_numpy(dtype=float)
+    sp_f = flw["speedup_vs_serial"].to_numpy(dtype=float)
+
+    bw = 0.48
+    ax_d.bar(xf, f_t, width=bw, color=GREEN, edgecolor=CHARCOAL, lw=0.4, label="Force extraction")
+    ax_d.bar(xf, v_t, width=bw, bottom=f_t, color=BLUE, edgecolor=CHARCOAL, lw=0.4, label="3-plane velocity")
+    ax_d.bar(xf, s_t, width=bw, bottom=f_t + v_t, color=ORANGE, edgecolor=CHARCOAL, lw=0.4, label="2-D streamlines")
+    for idx, (tv, sv) in enumerate(zip(tot, sp_f)):
+        txt = f"{tv:.2f} s" if idx == 0 else f"{tv:.2f} s\n({sv:.2f}x)"
+        ax_d.annotate(
+            txt, xy=(idx, tv), xytext=(0, 3), textcoords="offset points",
+            ha="center", va="bottom", fontsize=6.2, color=CHARCOAL,
+        )
+    ax_d.set_xticks(xf)
+    ax_d.set_xticklabels(["CPU\nserial", "CPU\nThreads (8)", "GPU FP64 +\nThreads (8)"], fontsize=6.4)
+    ax_d.set_ylabel("Wall-clock time, 12 frames (s)")
+    ax_d.set_ylim(0, tot.max() * 1.35)
+    ax_d.legend(loc="upper right", fontsize=6.1, handlelength=1.1)
+    gpu_err = float(flw.loc[flw["mode"] == "gpu_plus_threadpool", "fp64_rel_err"].iloc[0])
+    ax_d.text(
+        0.96, 0.65, f"GPU vs CPU FP64:\nmax rel err {gpu_err:.1e}",
+        transform=ax_d.transAxes, ha="right", va="top",
+        fontsize=6.0, color=GREY,
+    )
+    polish_ax(ax_d)
+
+    cpc_panel_labels(fig, axes=[ax_a, ax_b, ax_c, ax_d], dx_pt=-10.0, dy_pt=3.0)
+    save_all(fig, "fig_performance_combined")
+
+
+# ---------------------------------------------------------------------------
+# Main Fig. 8: Application 1 — Cyanobacterial Pili Sedimentation, Shear & Thermal (170 mm)
+# ---------------------------------------------------------------------------
+def _draw_pili_arrangement_strip(ax_strip: list, arr_styles: list) -> None:
+    """Draw five 3-D orthographic vector capsule+pili conformation icons."""
+    # Camera looking mostly from -y with gentle +x and +z elevation so +/-x, +/-y, +/-z
+    # are all clearly separated with zero collinear overlap.
+    cam = np.array([0.28, -0.84, 0.46], dtype=float)
+    cam /= np.linalg.norm(cam)
+    up = np.array([0.0, 0.0, 1.0], dtype=float)
+    s_right = np.cross(up, cam)
+    s_right /= np.linalg.norm(s_right)
+    s_up = np.cross(cam, s_right)
+    s_up /= np.linalg.norm(s_up)
+
+    def proj(p3: np.ndarray) -> tuple[float, float, float]:
+        return float(p3 @ s_right), float(p3 @ s_up), float(p3 @ cam)
+
+    a_cap = 1.25
+    b_cap = 0.40
+    c_cyl = a_cap - b_cap  # 0.85
+    L_pil = 1.55
+
+    # Exact attachment roots & outward unit directions matching src/geometry/pili_building.m
+    site_map = {
+        "mono": [((-a_cap, 0.0, 0.0), (-1.0, 0.0, 0.0))],
+        "amphi": [((-a_cap, 0.0, 0.0), (-1.0, 0.0, 0.0)), ((a_cap, 0.0, 0.0), (1.0, 0.0, 0.0))],
+        "lat2": [((0.0, b_cap, 0.0), (0.0, 1.0, 0.0)), ((0.0, -b_cap, 0.0), (0.0, -1.0, 0.0))],
+        "lat4": [
+            ((0.0, b_cap, 0.0), (0.0, 1.0, 0.0)),
+            ((0.0, -b_cap, 0.0), (0.0, -1.0, 0.0)),
+            ((0.0, 0.0, b_cap), (0.0, 0.0, 1.0)),
+            ((0.0, 0.0, -b_cap), (0.0, 0.0, -1.0)),
+        ],
+        "hemi4": [
+            ((-c_cyl, b_cap, 0.0), (0.0, 1.0, 0.0)),
+            ((-c_cyl, -b_cap, 0.0), (0.0, -1.0, 0.0)),
+            ((c_cyl, 0.0, b_cap), (0.0, 0.0, 1.0)),
+            ((c_cyl, 0.0, -b_cap), (0.0, 0.0, -1.0)),
+        ],
+    }
+
+    # Precompute projected 2-D capsule stadium outline (exact orthographic silhouette)
+    pL_x, pL_y, _ = proj(np.array([-c_cyl, 0.0, 0.0]))
+    pR_x, pR_y, _ = proj(np.array([c_cyl, 0.0, 0.0]))
+    ang_axis = np.arctan2(pR_y - pL_y, pR_x - pL_x)
+    th_r = np.linspace(ang_axis - np.pi / 2, ang_axis + np.pi / 2, 36)
+    th_l = np.linspace(ang_axis + np.pi / 2, ang_axis + 3 * np.pi / 2, 36)
+    cap_x = np.concatenate([pR_x + b_cap * np.cos(th_r), pL_x + b_cap * np.cos(th_l)])
+    cap_y = np.concatenate([pR_y + b_cap * np.sin(th_r), pL_y + b_cap * np.sin(th_l)])
+
+    # Subtle cap-cylinder junction ellipses (x = +/- c_cyl) for 3-D depth cue
+    phi_ring = np.linspace(0.0, 2.0 * np.pi, 64)
+    ring_pts = {}
+    for x0 in (-c_cyl, c_cyl):
+        pts3 = np.column_stack([
+            np.full_like(phi_ring, x0),
+            b_cap * np.cos(phi_ring),
+            b_cap * np.sin(phi_ring),
+        ])
+        rx = pts3 @ s_right
+        ry = pts3 @ s_up
+        rz = pts3 @ cam
+        ring_pts[x0] = (rx, ry, rz)
+
+    for idx, (ax, (key, lbl, col, mk, _ls)) in enumerate(zip(ax_strip, arr_styles)):
+        ax.set_aspect("equal", adjustable="box")
+        ax.axis("off")
+
+        # Draw back-side pili behind the capsule, front-side pili in front
+        for root_xyz, dir_xyz in site_map[key]:
+            r0 = np.array(root_xyz, dtype=float)
+            d0 = np.array(dir_xyz, dtype=float)
+            r1 = r0 + L_pil * d0
+            x0, y0, z0 = proj(r0)
+            x1, y1, z1 = proj(r1)
+            is_front = (z0 >= -0.10) or (z1 > 0.25)
+            zord = 5 if is_front else 1
+            alp = 1.0 if is_front else 0.72
+            ax.plot([x0, x1], [y0, y1], color=col, lw=1.45, solid_capstyle="round", alpha=alp, zorder=zord)
+            if is_front:
+                ax.plot(x0, y0, marker="o", markersize=2.2, color=col, markeredgecolor="white",
+                        markeredgewidth=0.35, zorder=6)
+
+        # Draw shaded capsule body
+        ax.fill(cap_x, cap_y, facecolor="#E8ECEF", edgecolor="#222222", lw=0.75, zorder=3)
+        # Subtle longitudinal highlight on upper cylinder flank
+        hi_x = np.array([pL_x, pR_x]) - 0.16 * np.sin(ang_axis)
+        hi_y = np.array([pL_y, pR_y]) + 0.16 * np.cos(ang_axis)
+        ax.plot(hi_x, hi_y, color="white", lw=1.4, alpha=0.65, solid_capstyle="round", zorder=3.5)
+        # Front-facing arcs of cap-cylinder junction rings
+        for x0 in (-c_cyl, c_cyl):
+            rx, ry, rz = ring_pts[x0]
+            front = rz >= 0.0
+            rx_f = np.where(front, rx, np.nan)
+            ry_f = np.where(front, ry, np.nan)
+            ax.plot(rx_f, ry_f, color="#9AA3AD", lw=0.45, zorder=3.6)
+
+        ax.set_xlim(-3.05, 3.05)
+        ax.set_ylim(-2.50, 2.20)
+
+        # Compact centred colour-coded marker + label directly below each conformation
+        # Offset scales slightly with label length so marker+text pair is visually centred
+        x_mk = -0.38 - 0.085 * len(lbl)
+        ax.plot(x_mk, -2.18, color=col, ls="none", zorder=7, **marker_style(col, mk, size=3.8))
+        ax.text(x_mk + 0.36, -2.18, lbl, ha="left", va="center", fontsize=6.5, color=CHARCOAL, zorder=7)
+
+        # Tiny body-frame triad (x, y, z) on the far left of the first schematic
+        if idx == 0:
+            ox, oy = -2.55, -1.25
+            al = 0.58
+            for vec, name, dx_t, dy_t in [
+                (np.array([1, 0, 0]), "x", 0.14, -0.02),
+                (np.array([0, 1, 0]), "y", 0.12, 0.10),
+                (np.array([0, 0, 1]), "z", 0.00, 0.16),
+            ]:
+                vx, vy, _ = proj(vec)
+                ax.annotate(
+                    "", xy=(ox + al * vx, oy + al * vy), xytext=(ox, oy),
+                    arrowprops=dict(arrowstyle="-|>,head_length=0.22,head_width=0.12",
+                                    color=GREY, lw=0.55, shrinkA=0, shrinkB=0),
+                    zorder=6,
+                )
+                ax.text(ox + (al + 0.12) * vx + dx_t * 0.4, oy + (al + 0.12) * vy + dy_t * 0.4,
+                        name, ha="center", va="center", fontsize=5.6, fontstyle="italic", color=GREY)
+
+
 def fig_app_cyanobacteria() -> None:
     arr = pd.read_csv(PAPER_DIR / "sed_arrangement_length.csv")
     flx = pd.read_csv(PAPER_DIR / "sed_flexibility.csv")
@@ -210,24 +500,48 @@ def fig_app_cyanobacteria() -> None:
     th_csv = CPC_DIR / "cyano_thermal_sed_comparison.csv"
     has_thermal = th_csv.is_file()
 
-    apply_cpc_style()
-    if has_thermal:
-        fig, ax_grid = plt.subplots(2, 2, figsize=(W170, 110 * MM), layout="constrained")
-        axes = list(ax_grid.ravel())
-    else:
-        fig, ax_row = plt.subplots(1, 3, figsize=(W170, 62 * MM), layout="constrained")
-        axes = list(ax_row)
-
-    # (a) Arrangement & pilus length drag reduction
-    ax = axes[0]
+    # Five retained arrangements (8 around caps removed per author revision)
     arr_styles = [
         ("mono", "1 polar", BLUE, "o", "-"),
         ("amphi", "2 polar", SKY, "s", "-"),
         ("lat2", "2 lateral", GREEN, "^", "-"),
         ("lat4", "4 lateral", ORANGE, "D", "-"),
         ("hemi4", "4 asymmetric", VERMILION, "v", "--"),
-        ("peri8", "8 around caps", PINK, "P", "-"),
     ]
+
+    apply_cpc_style()
+    if has_thermal:
+        w_mm, h_mm = 170.0, 138.0
+        fig = plt.figure(figsize=(w_mm * MM, h_mm * MM))
+
+        def _ax_mm(x_m: float, y_m: float, wm: float, hm: float):
+            return fig.add_axes([x_m / w_mm, y_m / h_mm, wm / w_mm, hm / h_mm])
+
+        # Generous breathing room between 5-model strip and panels (a,b); tight gutters in 2x2 grid
+        strip_w = 166.0 / 5.0
+        ax_strip = [_ax_mm(2.0 + i * strip_w, 115.2, strip_w, 20.5) for i in range(5)]
+
+        w_pan, h_pan = 70.5, 41.5
+        x_l, x_r = 12.0, 97.5        # col-1 right=82.5, gutter=15.0, col-2 right=168.0
+        y_row2, y_row1 = 10.8, 64.8  # bottom margin=10.8, row-2 top=52.3, gutter=12.5, row-1 top=106.3
+        axes = [
+            _ax_mm(x_l, y_row1, w_pan, h_pan),
+            _ax_mm(x_r, y_row1, w_pan, h_pan),
+            _ax_mm(x_l, y_row2, w_pan, h_pan),
+            _ax_mm(x_r, y_row2, w_pan, h_pan),
+        ]
+    else:
+        fig = plt.figure(figsize=(W170, 88 * MM), layout="constrained")
+        outer = fig.add_gridspec(2, 1, height_ratios=[0.35, 1.0], hspace=0.09)
+        gs_top = outer[0].subgridspec(1, 5, wspace=0.06)
+        ax_strip = [fig.add_subplot(gs_top[0, i]) for i in range(5)]
+        gs_bot = outer[1].subgridspec(1, 3, wspace=0.14)
+        axes = [fig.add_subplot(gs_bot[0, c]) for c in range(3)]
+
+    _draw_pili_arrangement_strip(ax_strip, arr_styles)
+
+    # (a) Arrangement & pilus length drag reduction (5 arrangements)
+    ax = axes[0]
     ax.axhline(1.0, color=REF, ls="--", lw=0.65, zorder=0)
     for key, lbl, col, mk, ls in arr_styles:
         sub = arr[arr["arrangement"] == key].sort_values("length_um")
@@ -240,7 +554,7 @@ def fig_app_cyanobacteria() -> None:
     ax.set_xlabel("Pilus length (µm)")
     ax.set_ylabel(r"$V_{\mathrm{sink}}\,/\,V_{\mathrm{bare}}$")
     ax.set_xlim(0.5, 10.6)
-    ax.set_ylim(0.14, 1.07)
+    ax.set_ylim(0.24, 1.06)
     ax.legend(loc="lower left", ncol=2, columnspacing=0.8, handlelength=1.4, fontsize=6.2)
     polish_ax(ax)
 
@@ -281,11 +595,13 @@ def fig_app_cyanobacteria() -> None:
         )
     ax.set_xscale("log")
     ax.set_xlabel("Shear rate (s$^{-1}$)")
-    ax.set_ylabel(r"Mean $V_{\mathrm{sink}}$ (µm s$^{-1}$)")
+    ax.set_ylabel(r"Mean $V_{\mathrm{sink}}$ (µm/s)")
     ax.set_ylim(0.058, 0.174)
     ax.legend(loc="lower left", fontsize=6.4, handlelength=1.5)
+    r_min = float(shr["dX_over_follow_fluid"].min())
+    r_max = float(shr["dX_over_follow_fluid"].max())
     ax.text(
-        0.96, 0.94, r"$H = 100$ µm; $\Delta X / \Delta X_{\mathrm{fluid}} \in [1.00, 1.08]$",
+        0.96, 0.94, rf"$H = 100$ µm; $\Delta X / \Delta X_{{\mathrm{{fluid}}}} \in [{r_min:.2f}, {r_max:.2f}]$",
         transform=ax.transAxes, ha="right", va="top", fontsize=6.3, color=GREY,
     )
     polish_ax(ax, log_clean=True)
@@ -301,29 +617,36 @@ def fig_app_cyanobacteria() -> None:
         ax.plot(t_det["t_s"], t_det["chord_mean"], color=GREY, lw=1.0, ls=":", label="Deterministic ($T = 0$)")
         ax.plot(t_bdy["t_s"], t_bdy["chord_mean"], color=ORANGE, lw=1.1, ls="--", label="Tier 1: body noise only")
         ax.fill_between(t_ful["t_s"], t_ful["chord_min"], t_ful["chord_mean"], color=BLUE, alpha=0.18, lw=0)
-        ax.plot(t_ful["t_s"], t_ful["chord_mean"], color=BLUE, lw=1.15, label="Tier 2: body + pilus modes (mean)")
+        ax.plot(t_ful["t_s"], t_ful["chord_mean"], color=BLUE, lw=1.15, label="Tier 2: body + pilus (mean)")
         ax.plot(t_ful["t_s"], t_ful["chord_min"], color=NAVY, lw=0.72, ls="-", alpha=0.65, label="Tier 2: min across 4 pili")
         ax.set_xlabel("Time $t$ (s)")
         ax.set_ylabel(r"Pilus end-to-end ratio $c_{\mathrm{chord}}/L$")
         ax.set_xlim(0.0, 10.0)
-        ax.set_ylim(0.49, 1.04)
-        ax.legend(loc="lower left", fontsize=6.0, handlelength=1.4, borderaxespad=0.22)
+        ax.set_ylim(0.40, 1.04)
+        ax.legend(loc="lower left", fontsize=5.9, handlelength=1.35, borderaxespad=0.22)
         note = r"4 pili ($3$ µm), $293.15$ K"
         e_csv = CPC_DIR / "cyano_thermal_energy_summary.csv"
         if e_csv.is_file():
             tw = float(pd.read_csv(e_csv)["twist_energy_max_kT"].iloc[0])
             mant, expo = f"{tw:.1e}".split("e")
-            note += "\n" + rf"twist energy $\leq {mant}\times 10^{{{int(expo)}}}\,k_B T$"
+            note += "\n" + rf"twist $\leq {mant}\times 10^{{{int(expo)}}}\,k_B T$"
         ax.text(0.96, 0.06, note, transform=ax.transAxes, ha="right", va="bottom",
-                fontsize=6.1, color=GREY)
+                fontsize=6.0, color=GREY)
         polish_ax(ax)
 
-    cpc_panel_labels(fig, axes=axes, dx_pt=-10.0, dy_pt=3.0)
+    if has_thermal:
+        lbl_kw = dict(fontsize=8.5, fontweight="bold", fontfamily="Arial", color=BLACK, ha="left", va="bottom")
+        fig.text(1.5 / w_mm, 108.0 / h_mm, "(a)", **lbl_kw)
+        fig.text(84.2 / w_mm, 108.0 / h_mm, "(b)", **lbl_kw)
+        fig.text(1.5 / w_mm, 54.0 / h_mm, "(c)", **lbl_kw)
+        fig.text(84.2 / w_mm, 54.0 / h_mm, "(d)", **lbl_kw)
+    else:
+        cpc_panel_labels(fig, axes=axes, dx_pt=-10.0, dy_pt=3.0)
     save_all(fig, "fig_app_cyanobacteria")
 
 
 # ---------------------------------------------------------------------------
-# Main Fig. 12: Application 2 — E. coli Single-Flagellum Motor Swimmer (170 mm)
+# Main Fig. 9: Application 2 — E. coli Single-Flagellum Motor Swimmer (170 mm)
 # ---------------------------------------------------------------------------
 def fig_app_ecoli() -> None:
     mat = sio.loadmat(CPC_DIR / "app_ecoli_chlamy_plotdata.mat", squeeze_me=True, struct_as_record=False)
@@ -331,61 +654,315 @@ def fig_app_ecoli() -> None:
     t = np.asarray(ec.t, dtype=float)
     X = np.asarray(ec.X_um, dtype=float)
 
+    dec_path = CPC_DIR / "ecoli_flow_decay.mat"
+    dec = sio.loadmat(dec_path, squeeze_me=True)
+
+    r_um = np.asarray(dec["r_um"], dtype=float)
+    u_px = np.asarray(dec["u_plusX_um_s"], dtype=float)
+    u_mx = np.asarray(dec["u_minusX_um_s"], dtype=float)
+    u_eq = np.asarray(dec["u_eq_um_s"], dtype=float)
+    A_dip = float(dec["A_dip_um3_s"])
+    x_dip = float(dec["x_dip_rel_um"])
+
     apply_cpc_style()
-    fig, axes = plt.subplots(
-        1, 2, figsize=(W170, 62 * MM), layout="constrained",
-        gridspec_kw={"width_ratios": [1.0, 1.65]},
-    )
+    w_mm, h_mm = 170.0, 105.0
+    fig = plt.figure(figsize=(w_mm * MM, h_mm * MM))
 
-    ax = axes[0]
-    ax.plot(t, X[:, 0], color=BLUE, lw=1.25, label=r"$X$ (17.24 µm s$^{-1}$)")
-    ax.plot(t, X[:, 1], color=VERMILION, lw=1.1, label=r"$Y$")
-    ax.plot(t, X[:, 2], color=GREEN, lw=1.1, ls="--", label=r"$Z$")
-    ax.set_xlabel("Time $t$ (s)")
-    ax.set_ylabel("Displacement (µm)")
-    ax.set_xlim(0.0, 1.0)
-    ax.set_ylim(-0.6, 19.2)
-    ax.legend(loc="upper left", fontsize=6.6, handlelength=1.6)
-    polish_ax(ax)
+    def _ax_mm(x_m: float, y_m: float, wm: float, hm: float):
+        return fig.add_axes([x_m / w_mm, y_m / h_mm, wm / w_mm, hm / h_mm])
 
-    ax = axes[1]
+    # Explicit mm grid: minimal dead whitespace, flush column alignment, and exact 24:14 aspect on (c,d)
+    w_cd = 69.5
+    h_cd = w_cd * (14.0 / 24.0)   # 40.54 mm
+    x_c, y_cd = 10.5, 9.0
+    x_d = x_c + w_cd + 4.0        # 84.0 mm (right edge 153.5 mm)
+    x_cb, w_cb = 155.5, 2.8       # right edge 158.3 mm
+
+    x_a, w_a = 18.5, 61.5         # right edge 80.0 mm (flush with right edge of panel c)
+    x_b, w_b = 99.0, 59.3         # shifted +4.0 mm right (~2 char gap past "(b)"); flush at 158.3 mm
+    y_ab, h_ab = 61.0, 38.5       # top edge 99.5 mm
+
+    ax_a = _ax_mm(x_a, y_ab, w_a, h_ab)
+    ax_b = _ax_mm(x_b, y_ab, w_b, h_ab)
+    ax_c = _ax_mm(x_c, y_cd, w_cd, h_cd)
+    ax_d = _ax_mm(x_d, y_cd, w_cd, h_cd)
+    cax = _ax_mm(x_cb, y_cd, w_cb, h_cd)
+
+    # (a) Signed relative deviation of same-geometry local RFT & non-local uncoupled SBT vs BacEHD (0%)
+    U_ref = float(dec["U_fwd_um_s"])
+    F_ref = float(dec["F_body_pN"])
+    fr_ref = float(dec["f_rel_Hz"])
+    fb_ref = float(dec["f_body_Hz"])
+    eta_ref = float(dec["eta_bare_pct"])
+
+    # Exact values computed on identical geometry, bare-body MRS drag, and linear motor curve
+    # by paper_export_app_plotdata.m (Lighthill 1976 local RFT vs Johnson 1980 non-local SBT):
+    lh_vals = np.asarray(dec["lh_vals"], dtype=float).ravel()
+    sbt_vals = np.asarray(dec["sbt_vals"], dtype=float).ravel()
+    ref_vals = [eta_ref, U_ref, F_ref, fb_ref, fr_ref]
+    lh_dev = [(v - r) / r * 100.0 for v, r in zip(lh_vals, ref_vals)]
+    sbt_dev = [(v - r) / r * 100.0 for v, r in zip(sbt_vals, ref_vals)]
+
+    # Reverse so Efficiency sits at the top and Motor f_rel at the bottom
+    y_pos = np.arange(5)[::-1]
+    labels_a = [
+        f"Efficiency $\\eta_{{\\mathrm{{swim}}}}$\n({eta_ref:.2f}%)",
+        f"Speed $U_{{\\mathrm{{fwd}}}}$\n({U_ref:.2f} µm/s)",
+        f"Thrust $F$\n({F_ref:.3f} pN)",
+        f"Body spin $f_{{\\mathrm{{b}}}}$\n({fb_ref:.1f} Hz)",
+        f"Motor $f_{{\\mathrm{{rel}}}}$\n({fr_ref:.1f} Hz)",
+    ]
+    bar_h = 0.34
+    ax_a.axvline(0.0, color=CHARCOAL, lw=0.85, zorder=2)
+    ax_a.barh(y_pos + bar_h / 2, lh_dev, height=bar_h, color=ORANGE, edgecolor="#7C4F00",
+              linewidth=0.35, label="Lighthill RFT (local)", zorder=3)
+    ax_a.barh(y_pos - bar_h / 2, sbt_dev, height=bar_h, color=BLUE, edgecolor="#003E63",
+              linewidth=0.35, label="Johnson SBT (non-local)", zorder=3)
+
+    def _fmt_pct(val: float) -> str:
+        if abs(val) < 0.1:
+            return f"\u2212{abs(val):.2f}%" if val < 0 else f"+{val:.2f}%"
+        return f"+{val:.1f}%" if val >= 0 else f"\u2212{abs(val):.1f}%"
+
+    for yi, ld, sd in zip(y_pos, lh_dev, sbt_dev):
+        ax_a.text(ld + (1.8 if ld >= 0 else -1.8), yi + bar_h / 2, _fmt_pct(ld),
+                  ha=("left" if ld >= 0 else "right"), va="center", fontsize=5.35, color=CHARCOAL)
+        ax_a.text(sd + (1.8 if sd >= 0 else -1.8), yi - bar_h / 2, _fmt_pct(sd),
+                  ha=("left" if sd >= 0 else "right"), va="center", fontsize=5.35, color=CHARCOAL)
+
+    ax_a.set_yticks(y_pos)
+    ax_a.set_yticklabels(labels_a, fontsize=5.9)
+    ax_a.set_xlim(-34.0, 92.0)
+    ax_a.set_ylim(-0.62, 4.65)
+    ax_a.set_xticks([-20, 0, 20, 40, 60, 80])
+    ax_a.set_xlabel("Deviation from BacEHD (%)")
+    ax_a.tick_params(axis="y", length=0, pad=3.0)
+    ax_a.legend(loc="lower right", fontsize=5.45, handlelength=1.1, borderaxespad=0.28)
+    polish_ax(ax_a, x_margin=0.0, y_margin=0.0)
+    ax_a.tick_params(axis="y", which="both", length=0, left=False, right=False)
+
+    # (b) Near-to-far-field velocity decay |u(r)| vs matched pusher point-dipole asymptotes
+    m_px = r_um >= 4.5
+    m_mx = r_um >= 5.8
+    m_eq = r_um >= 1.5
+
+    ax_b.axvspan(1.5, 10.0, color="#EEF2F7", alpha=0.85, zorder=0)
+    ax_b.text(1.75, 0.020, "Near field\n(>15% dipole err)", ha="left", va="bottom",
+              fontsize=5.8, color=GREY, zorder=1)
+    ax_b.text(1.75, 120.0, rf"$A = {A_dip:.1f}$ µm$^3$/s", ha="left", va="top",
+              fontsize=5.8, color=CHARCOAL, zorder=1)
+
+    r_ref = np.logspace(np.log10(2.0), np.log10(80.0), 120)
+    ax_b.loglog(r_ref, 2.0 * A_dip / r_ref**2, color=BLACK, lw=0.85, ls="--",
+                label=r"Dipole $2A/r^2$, axial (Ax)")
+    ax_b.loglog(r_ref, A_dip / r_ref**2, color=BLACK, lw=0.85, ls=":",
+                label=r"Dipole $A/r^2$, equatorial (Eq)")
+    ax_b.loglog(r_um[m_px], u_px[m_px], color=BLUE, lw=1.25, label=r"BacEHD axial ($+X$)")
+    ax_b.loglog(r_um[m_mx], u_mx[m_mx], color=VERMILION, lw=1.15, ls="-", alpha=0.85, label=r"BacEHD axial ($-X$)")
+    ax_b.loglog(r_um[m_eq], u_eq[m_eq], color=GREEN, lw=1.25, label=r"BacEHD equatorial (Eq)")
+
+    ax_b.set_xlim(1.5, 78.0)
+    ax_b.set_ylim(0.012, 160.0)
+    ax_b.set_xlabel(r"Distance from dipole centre $r$ (µm)")
+    ax_b.set_ylabel(r"Phase-averaged speed $|u|$ (µm/s)")
+    ax_b.legend(loc="upper right", fontsize=5.55, handlelength=1.4, borderaxespad=0.22, labelspacing=0.22)
+    polish_ax(ax_b, log_clean=True)
+    ax_b.set_xticks([2, 5, 10, 20, 50])
+    ax_b.set_xticklabels(["2", "5", "10", "20", "50"])
+    ax_b.xaxis.set_minor_locator(plt.NullLocator())
+
+    # Shared geometry & colour scale for panels (c) and (d), origin shifted to dipole centre x_dip
     hv = np.asarray(ec.xz_h, dtype=float)
     vv = np.asarray(ec.xz_v, dtype=float)
     Umag = np.asarray(ec.xz_Umag, dtype=float)
     cm = np.asarray(ec.Xcm_fin_um, dtype=float)
-    h_rel = hv - cm[0]
+    x_orig = cm[0] + x_dip
+    h_rel = hv - x_orig
     v_rel = vv - cm[2]
     valid = Umag[np.isfinite(Umag)]
     vmax = float(np.percentile(valid, 99.0))
-    im = ax.pcolormesh(
+    cap_h = np.asarray(ec.xz_cap_h, dtype=float) - x_orig
+    cap_v = np.asarray(ec.xz_cap_v, dtype=float) - cm[2]
+    flg = np.asarray(ec.flag_um, dtype=float)
+
+    xmin, xmax = -13.0, 11.0
+    zmin, zmax = -7.0, 7.0
+
+    def _annotate_dipole_axes(ax_flow, tag_text: str) -> None:
+        # Three mutually distinct, high-contrast reference annotations over cividis + white streamlines:
+        #   Eq    = vivid magenta-rose (#F45BA8), dashed line at X - x_dip = 0
+        #   Ax    = bright mint-green  (#4ADE80), dash-dot line at Z = 0 (under capsule/flagellum/disc)
+        #   x_dip = bright sky-blue    (#38BDF8), dark-haloed cross marker at (0, 0)
+        eq_col = "#F45BA8"
+        ax_col = "#4ADE80"
+        cen_col = "#38BDF8"
+
+        # Subtle dark backing halos keep lines crisp across both dark navy and bright yellow regions
+        ax_flow.axhline(0.0, color="#0F172A", lw=1.75, ls="-", alpha=0.45, zorder=4.2)
+        ax_flow.axhline(0.0, color=ax_col, lw=0.95, ls=(0, (5.0, 2.0, 1.2, 2.0)), alpha=0.96, zorder=4.3)
+        ax_flow.axvline(0.0, color="#0F172A", lw=1.75, ls="-", alpha=0.45, zorder=5.7)
+        ax_flow.axvline(0.0, color=eq_col, lw=0.95, ls=(0, (4.0, 2.2)), alpha=0.96, zorder=5.8)
+
+        # Dipole centre marker with thin dark halo for maximum visibility on orange/yellow/grey
+        ax_flow.plot(0.0, 0.0, marker="x", markersize=5.4, markeredgewidth=2.1,
+                     color="#0F172A", alpha=0.72, zorder=6.4)
+        ax_flow.plot(0.0, 0.0, marker="x", markersize=4.8, markeredgewidth=1.25,
+                     color=cen_col, zorder=6.5)
+
+        ax_flow.text(0.42, 6.30, "Eq", ha="left", va="top",
+                     fontsize=5.9, color="#FF99CC", fontweight="bold", zorder=6.5,
+                     bbox=dict(boxstyle="round,pad=0.14", facecolor="#0F172A", edgecolor=eq_col,
+                               linewidth=0.45, alpha=0.82))
+        ax_flow.text(xmax - 0.65, 0.55, "Ax", ha="right", va="bottom",
+                     fontsize=5.9, color="#86EFAC", fontweight="bold", zorder=6.5,
+                     bbox=dict(boxstyle="round,pad=0.14", facecolor="#0F172A", edgecolor=ax_col,
+                               linewidth=0.45, alpha=0.82))
+        ax_flow.text(0.42, -0.95, r"$x_{\mathrm{dip}}$", ha="left", va="top",
+                     fontsize=5.9, color="#7DD3FC", zorder=6.5,
+                     bbox=dict(boxstyle="round,pad=0.12", facecolor="#0F172A", edgecolor=cen_col,
+                               linewidth=0.45, alpha=0.84))
+        ax_flow.text(xmin + 0.70, 6.30, tag_text, ha="left", va="top",
+                     fontsize=5.8, color="white", fontweight="bold", zorder=6.5,
+                     bbox=dict(boxstyle="round,pad=0.18", facecolor="#0F172A", edgecolor="none", alpha=0.72))
+
+    # (c) Reconstructed final-state BacEHD XZ mid-plane fluid speed & streamlines
+    im = ax_c.pcolormesh(
         h_rel, v_rel, Umag, cmap="cividis", vmin=0.0, vmax=vmax,
         shading="auto", rasterized=True,
     )
-    sx = np.asarray(ec.xz_sx, dtype=float) - cm[0]
+    sx = np.asarray(ec.xz_sx, dtype=float) - x_orig
     sy = np.asarray(ec.xz_sy, dtype=float) - cm[2]
-    ax.plot(sx, sy, color="white", lw=0.45, alpha=0.80, zorder=3)
+    ax_c.plot(sx, sy, color="white", lw=0.40, alpha=0.78, zorder=3)
     av = np.asarray(ec.xz_av, dtype=float)
     af = np.asarray(ec.xz_af, dtype=int) - 1
     if av.ndim == 2 and af.ndim == 2 and len(af) > 0:
-        av_s = np.column_stack([av[:, 0] - cm[0], av[:, 1] - cm[2]])
-        ax.add_collection(PolyCollection(av_s[af], facecolor="white", edgecolor="none", alpha=0.85, zorder=3.5))
-    cap_h = np.asarray(ec.xz_cap_h, dtype=float) - cm[0]
-    cap_v = np.asarray(ec.xz_cap_v, dtype=float) - cm[2]
-    ax.fill(cap_h, cap_v, facecolor="#E5E7EB", edgecolor=BLACK, lw=0.75, zorder=4)
-    flg = np.asarray(ec.flag_um, dtype=float)
-    ax.plot(flg[:, 0] - cm[0], flg[:, 2] - cm[2], color="#FF5A1F", lw=1.25, zorder=5)
+        av_s = np.column_stack([av[:, 0] - x_orig, av[:, 1] - cm[2]])
+        ax_c.add_collection(PolyCollection(av_s[af], facecolor="white", edgecolor="none", alpha=0.82, zorder=3.5))
+    ax_c.fill(cap_h, cap_v, facecolor="#E5E7EB", edgecolor=BLACK, lw=0.65, zorder=5)
+    ax_c.plot(flg[:, 0] - x_orig, flg[:, 2] - cm[2], color="#FF5A1F", lw=1.1, zorder=5.5)
+    _annotate_dipole_axes(ax_c, "BacEHD")
 
-    ax.set_aspect("equal", adjustable="box")
-    ax.set_xlim(-16.0, 8.0)
-    ax.set_ylim(-7.0, 7.0)
-    ax.set_xlabel(r"$X$ (µm)")
-    ax.set_ylabel(r"$Z$ (µm)")
-    cbar = fig.colorbar(im, ax=ax, fraction=0.048, pad=0.025)
-    cbar.set_label(r"$|u|$ (µm s$^{-1}$)", fontsize=7.5)
-    cbar.ax.tick_params(labelsize=6.6, length=2.2, width=0.5)
-    polish_ax(ax, x_margin=0.0, y_margin=0.0)
+    ax_c.set_aspect("equal", adjustable="box")
+    ax_c.set_xlim(xmin, xmax)
+    ax_c.set_ylim(zmin, zmax)
+    ax_c.set_xticks([-10, -5, 0, 5, 10])
+    ax_c.set_xlabel(r"$X - x_{\mathrm{dip}}$ (µm)")
+    ax_c.set_ylabel(r"$Z$ (µm)")
+    polish_ax(ax_c, x_margin=0.0, y_margin=0.0)
 
-    cpc_panel_labels(fig, axes=axes, dx_pt=-10.0, dy_pt=3.0)
+    # (d) Matched analytical pusher point-dipole XZ field (origin at dipole centre x_dip)
+    xg = np.linspace(xmin, xmax, 280)
+    zg = np.linspace(zmin, zmax, 170)
+    Xg, Zg = np.meshgrid(xg, zg)
+    dx = Xg
+    dz = Zg
+    r2 = dx * dx + dz * dz
+    r = np.sqrt(r2)
+    r_mask = 0.85  # clean singularity mask radius [um]
+    safe_r = np.where(r >= r_mask, r, np.nan)
+    fac = A_dip * (3.0 * dx * dx - r2) / (safe_r**5)
+    Ux_dip = fac * dx
+    Uz_dip = fac * dz
+    Umag_dip = np.hypot(Ux_dip, Uz_dip)
+
+    ax_d.pcolormesh(
+        xg, zg, Umag_dip, cmap="cividis", vmin=0.0, vmax=vmax,
+        shading="auto", rasterized=True,
+    )
+
+    # Exact continuous analytical streamlines (u_theta = 0 identically for a point dipole):
+    # uniform 4.5-deg spacing (~2x denser than prior 9-deg layout) connecting the singularity
+    # boundary r = r_mask directly to the plot frame edges.
+    polar_pos = np.arange(4.5, 52.0, 4.5)
+    polar_off = np.concatenate([-polar_pos[::-1], [0.0], polar_pos])
+    eq_pos = np.arange(4.5, 34.0, 4.5)
+    eq_off = np.concatenate([-eq_pos[::-1], eq_pos])
+    ray_angles_deg = np.concatenate([polar_off, 180.0 + polar_off, 90.0 + eq_off, -90.0 + eq_off])
+
+    arrow_verts = []
+    ah_len = 0.30
+    ah_hw = 0.135
+    for idx_r, deg in enumerate(ray_angles_deg):
+        th = np.deg2rad(deg)
+        ux_d = np.cos(th)
+        uz_d = np.sin(th)
+        ts = []
+        if ux_d > 1e-12:
+            ts.append(xmax / ux_d)
+        elif ux_d < -1e-12:
+            ts.append(xmin / ux_d)
+        if uz_d > 1e-12:
+            ts.append(zmax / uz_d)
+        elif uz_d < -1e-12:
+            ts.append(zmin / uz_d)
+        r_end = min(ts)
+        if r_end <= r_mask + 0.05:
+            continue
+
+        x0, z0 = r_mask * ux_d, r_mask * uz_d
+        x1, z1 = r_end * ux_d, r_end * uz_d
+        ax_d.plot([x0, x1], [z0, z1], color="white", lw=0.36, alpha=0.84,
+                  solid_capstyle="butt", zorder=3)
+
+        # Outward polar flow (3 cos^2(th) - 1 > 0), inward equatorial flow (< 0);
+        # stagger arrowheads slightly on adjacent rays to avoid crowding.
+        sgn = 1.0 if (3.0 * ux_d * ux_d - 1.0) > 0.0 else -1.0
+        span = r_end - r_mask
+        shift = 0.06 if (idx_r % 2 == 0) else -0.06
+        fracs = (0.42 + shift, 0.78 + 0.5 * shift) if span >= 8.5 else (0.58 + shift,)
+        for fr in fracs:
+            rm = r_mask + fr * span
+            if rm - ah_len * 0.6 < r_mask or rm + ah_len * 0.6 > r_end:
+                continue
+            tip_x = (rm + sgn * 0.5 * ah_len) * ux_d
+            tip_z = (rm + sgn * 0.5 * ah_len) * uz_d
+            base_x = (rm - sgn * 0.5 * ah_len) * ux_d
+            base_z = (rm - sgn * 0.5 * ah_len) * uz_d
+            px, pz = -uz_d, ux_d
+            arrow_verts.append([
+                (tip_x, tip_z),
+                (base_x + ah_hw * px, base_z + ah_hw * pz),
+                (base_x - ah_hw * px, base_z - ah_hw * pz),
+            ])
+    if arrow_verts:
+        ax_d.add_collection(PolyCollection(
+            arrow_verts, facecolor="white", edgecolor="none", alpha=0.88, zorder=3.5,
+        ))
+
+    # Singularity mask disc only (no dotted cell footprint outline)
+    th_m = np.linspace(0.0, 2.0 * np.pi, 96)
+    ax_d.fill(r_mask * np.cos(th_m), r_mask * np.sin(th_m),
+              facecolor="#E5E7EB", edgecolor=BLACK, lw=0.65, zorder=5)
+    _annotate_dipole_axes(ax_d, rf"Point dipole ($A={A_dip:.1f}$ µm$^3$/s)")
+
+    ax_d.set_aspect("equal", adjustable="box")
+    ax_d.set_xlim(xmin, xmax)
+    ax_d.set_ylim(zmin, zmax)
+    ax_d.set_xticks([-10, -5, 0, 5, 10])
+    ax_d.set_xlabel(r"$X - x_{\mathrm{dip}}$ (µm)")
+    ax_d.set_ylabel("")
+    ax_d.tick_params(labelleft=False)
+    polish_ax(ax_d, x_margin=0.0, y_margin=0.0)
+
+    cbar = fig.colorbar(im, cax=cax)
+    cbar.set_ticks([0, 5, 10, 15, 20, 25, 30, 35])
+    cbar.outline.set_linewidth(0.6)
+    cbar.outline.set_edgecolor(CHARCOAL)
+    cbar.ax.tick_params(
+        axis="y", which="major",
+        right=True, left=False, direction="out",
+        length=2.5, width=0.55, color=CHARCOAL,
+        labelsize=6.6, pad=2.0,
+    )
+    cbar.set_label(r"$|u|$ (µm/s)", fontsize=7.5, labelpad=3.0)
+
+    # Row- and column-aligned bold panel labels (matching cpc_panel_labels "(a)" style)
+    # positioned cleanly left of each panel's y-axis title / spine.
+    lbl_kw = dict(fontsize=8.5, fontweight="bold", color=BLACK, ha="left", va="bottom")
+    fig.text(1.5 / w_mm, 100.8 / h_mm, "(a)", **lbl_kw)
+    fig.text(82.5 / w_mm, 100.8 / h_mm, "(b)", **lbl_kw)
+    fig.text(1.5 / w_mm, 51.0 / h_mm, "(c)", **lbl_kw)
+    fig.text(82.5 / w_mm, 51.0 / h_mm, "(d)", **lbl_kw)
     save_all(fig, "fig_app_ecoli")
 
 
@@ -402,7 +979,7 @@ def _quat_to_rotmat(q: np.ndarray) -> np.ndarray:
 def _smooth_single_beat_orbit(
     tip_3xn: np.ndarray,
     dt_s: float = 0.001,
-    f_beat_hz: float = 57.8,
+    f_beat_hz: float = 57.75,
     i_start: int = 480,
     n_out: int = 240,
 ) -> np.ndarray:
@@ -579,17 +1156,22 @@ def fig_si_chlamy_spin() -> None:
     spin_abs = abs(float(np.asarray(ch.spin_Hz)))
     ax.plot([0.25], [spin_abs], lw=0, label="HELIX3D_2S (2.0 s)", **marker_style(VERMILION, "*", size=8.4))
 
+    s_tilt = abs(float(sweep.loc[sweep["tag"] == "OOP0", "spin_Hz"].iloc[0]))
+    s_oop = abs(float(ctrl_flat["spin_Hz"]))
+    s_both = abs(float(sweep.loc[sweep["tag"] == "OOP10", "spin_Hz"].iloc[0]))
+    s_sum = s_tilt + s_oop
+    s_err_pct = abs(s_sum - s_both) / s_both * 100.0
     ax.annotate(
-        "Linear superposition within 0.7%\n"
-        r"($0.686 + 0.195 = 0.881$ vs $0.875$ Hz)",
-        xy=(0.10, 0.875), xytext=(0.125, 0.42),
+        f"Linear superposition within {s_err_pct:.1f}%\n"
+        rf"(${s_tilt:.3f} + {s_oop:.3f} = {s_sum:.3f}$ vs ${s_both:.3f}$ Hz)",
+        xy=(0.10, s_both), xytext=(0.125, 0.42),
         fontsize=6.5, color=CHARCOAL, ha="left", va="center",
         arrowprops=dict(arrowstyle="->", color=CHARCOAL, lw=0.75, shrinkA=2, shrinkB=4),
     )
     ax.set_xlabel(r"Out-of-plane ratio $r_\perp$")
     ax.set_ylabel(r"Axial spin rate $|f_{\mathrm{spin}}|$ (Hz)")
     ax.set_xlim(-0.015, 0.275)
-    ax.set_ylim(0.0, 1.92)
+    ax.set_ylim(0.0, 2.08)
     ax.legend(loc="upper left", ncol=2, fontsize=6.5, handlelength=1.4, columnspacing=1.0, borderaxespad=0.35)
     polish_ax(ax)
     fig.subplots_adjust(left=0.11, right=0.97, bottom=0.14, top=0.95)
@@ -775,7 +1357,7 @@ def fig_app_chlamy() -> None:
     # 2-D projection of the 3-D helical trajectory onto the bottom XY plane (Z = z_floor)
     ax2.plot(
         X_tr[:, 0], X_tr[:, 1], np.full(len(X_tr), z_floor),
-        color=col_proj, lw=0.95, ls="-", alpha=0.90, zorder=1, clip_on=False,
+        color=col_proj, lw=0.95 * 2.0 / 3.0, ls="-", alpha=0.90, zorder=1, clip_on=False,
     )
     # Subtle drop-lines at start and end linking 3-D curve to XY floor projection
     for idx_end in (0, len(X_tr) - 1):
@@ -788,7 +1370,7 @@ def fig_app_chlamy() -> None:
 
     # Fitted helix central axis and 3-D centre-of-mass trajectory (trajectory above flagella so it is never occluded)
     ax2.plot(X_ax[:, 0], X_ax[:, 1], X_ax[:, 2], color=col_axis, lw=0.78, ls="-.", zorder=2, clip_on=False)
-    ax2.plot(X_tr[:, 0], X_tr[:, 1], X_tr[:, 2], color=col_traj, lw=1.22, alpha=1.0, zorder=9, clip_on=False)
+    ax2.plot(X_tr[:, 0], X_tr[:, 1], X_tr[:, 2], color=col_traj, lw=1.22 * 2.0 / 3.0, alpha=1.0, zorder=9, clip_on=False)
 
     # Horizontally elongated 3-D box (+33% visual width vs prior version, filling full 170 mm width)
     box_asp = (5.20, 1.04, 1.16)
@@ -898,15 +1480,15 @@ def fig_app_chlamy() -> None:
 
     # Legend placed in the clean open upper-right space above the 3-D box
     leg_c = [
-        Line2D([0], [0], color=col_traj, lw=1.22, label="3-D trajectory"),
+        Line2D([0], [0], color=col_traj, lw=1.22 * 2.0 / 3.0, label="3-D trajectory"),
         Line2D([0], [0], color=col_axis, lw=0.82, ls="-.", label="Helix axis"),
-        Line2D([0], [0], color=col_proj, lw=0.95, ls="-", label=r"$XY$ projection"),
+        Line2D([0], [0], color=col_proj, lw=0.95 * 2.0 / 3.0, ls="-", label=r"$XY$ projection"),
     ]
     ax2.legend(
         handles=leg_c,
         loc="upper right",
         bbox_transform=fig.transFigure,
-        bbox_to_anchor=(0.921, 0.478),
+        bbox_to_anchor=(0.921, 0.453),
         ncol=1,
         fontsize=6.1,
         handlelength=1.50,
@@ -935,7 +1517,7 @@ def fig_app_chlamy() -> None:
     ax2.zaxis._axinfo["label"]["space_factor"] = 0.56
 
     # Strictly aligned (c), (d) panel labels matching (a), (b) baseline
-    fig.text(0.548, 0.973, "(c)", fontsize=8.5, fontweight="bold", fontfamily="Arial", color=BLACK, ha="left", va="top")
+    fig.text(0.560, 0.973, "(c)", fontsize=8.5, fontweight="bold", fontfamily="Arial", color=BLACK, ha="left", va="top")
     fig.text(0.025, 0.486, "(d)", fontsize=8.5, fontweight="bold", fontfamily="Arial", color=BLACK, ha="left", va="top")
     save_all(fig, "fig_app_chlamy")
 
@@ -946,6 +1528,7 @@ def main() -> None:
     targets = set(sys.argv[1:])
     dispatch = {
         "parallel_and_gpu": fig_parallel_and_gpu,
+        "performance_combined": fig_performance_combined,
         "app_cyanobacteria": fig_app_cyanobacteria,
         "app_ecoli": fig_app_ecoli,
         "app_chlamy": fig_app_chlamy,

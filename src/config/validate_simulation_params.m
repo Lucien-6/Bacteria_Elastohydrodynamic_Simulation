@@ -24,7 +24,8 @@ function validate_simulation_params(cfg, logf_h)
 %      AbsTol, RelTol, tlim, enable_brown, dt_B, Temper,
 %      animation_fps, sigma_p, delta, alpha_0,
 %      geometry_mode, custom_geometry, initial_orientation,
-%      background_flow
+%      background_flow, root_gap_factor.  Absolute gap `dis` is rejected;
+%      the gap is root_gap_factor * (eps_body + eps_pili).
 %    logf_h - (Optional) Logger function handle for dual-channel output.
 %             If omitted or empty, falls back to warning-only.
 %
@@ -73,6 +74,19 @@ end
 %#ok<*AGROW>
 errs  = {};
 warns = {};
+if isfield(cfg, 'root_gap_factor') && ~isempty(cfg.root_gap_factor)
+    gf = cfg.root_gap_factor;
+    if ~(isnumeric(gf) && isscalar(gf) && isfinite(gf) && gf >= 0)
+        errs{end+1} = 'root_gap_factor must be a finite scalar >= 0.';
+    end
+end
+has_dis = isfield(cfg, 'dis') ...
+    || (isfield(cfg, 'custom_geometry') && isstruct(cfg.custom_geometry) && isfield(cfg.custom_geometry, 'dis')) ...
+    || (isfield(cfg, 'body') && isstruct(cfg.body) && isfield(cfg.body, 'dis'));
+if has_dis
+    errs{end+1} = ['dis (absolute root-body gap) is not a user setting. ', ...
+        'Set root_gap_factor instead; the gap is root_gap_factor * (eps_body + eps_pili).'];
+end
 
 %% ---- Geometry mode dispatch ----
 geometry_mode = 'parametric';
@@ -332,15 +346,22 @@ if isfield(cfg, 'animation_fps') && ~isempty(cfg.animation_fps)
     end
 end
 
-% P2: delta (Euler-angle singularity threshold) — reject NaN/Inf/<=0; warn >= pi/4
+% P2: delta (Euler-angle singularity threshold) — reject NaN/Inf/<=0; warn > pi/4
 if isfield(cfg, 'delta') && ~isempty(cfg.delta)
     if ~isnumeric(cfg.delta) || ~isscalar(cfg.delta) || ~isfinite(cfg.delta) || cfg.delta <= 0
         errs{end+1} = sprintf('delta = %s must be a finite scalar > 0 (Euler-angle singularity margin).', ...
             mat2str(cfg.delta));
-    elseif cfg.delta >= pi/4
-        warns{end+1} = sprintf(['delta = %g >= pi/4 (%.4f): singularity event may trigger ', ...
-            'prematurely, shrinking the ODE integration step. Recommended: pi/20 ~ pi/10.'], ...
+    elseif cfg.delta > pi/4 + 1e-12
+        warns{end+1} = sprintf(['delta = %g > pi/4 (%.4f): singularity event may trigger ', ...
+            'prematurely, shrinking the ODE integration step. Recommended: pi/20 ~ pi/6 ', ...
+            '(up to pi/4 for soft large-deflection runs).'], ...
             cfg.delta, pi/4);
+    elseif cfg.delta < pi/10 - 1e-12 ...
+            && isfield(cfg, 'seg_per_um') && isnumeric(cfg.seg_per_um) ...
+            && ~isempty(cfg.seg_per_um) && cfg.seg_per_um >= 20
+        warns{end+1} = sprintf(['delta = %g < pi/10 with fine mesh (seg_per_um = %g >= 20): ', ...
+            'polar-angle approach may shrink ode15s steps. Consider delta = pi/6 (delta_frac = 6).'], ...
+            cfg.delta, cfg.seg_per_um);
     end
 end
 
@@ -420,9 +441,10 @@ end
 if isfield(cfg, 'enable_brown') && logical(cfg.enable_brown) ...
         && isfield(cfg, 'dt_B') && isnumeric(cfg.dt_B) && ~isempty(cfg.dt_B) ...
         && isfield(cfg, 'dt') && isnumeric(cfg.dt) && ~isempty(cfg.dt) ...
-        && cfg.dt_B > 0 && cfg.dt_B >= cfg.dt
-    warns{end+1} = sprintf('dt_B = %g >= dt = %g: Brownian step >= output step.', ...
-        cfg.dt_B, cfg.dt);
+        && cfg.dt_B > 0 && cfg.dt_B > cfg.dt
+    warns{end+1} = sprintf(['dt_B = %g > dt = %g: Brownian step exceeds output step; ', ...
+        'sub-interval samples fall inside held-force intervals and can bias naive ', ...
+        'equipartition averages low.'], cfg.dt_B, cfg.dt);
 end
 
 % dt_B vs. Stokes-Einstein (only in parametric mode where major_axis is known)

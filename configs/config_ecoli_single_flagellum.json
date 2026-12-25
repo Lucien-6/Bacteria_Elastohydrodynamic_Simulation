@@ -71,10 +71,9 @@
 
     "simulation": {
         "_comment_cost": [
-            "The filament turns at ~150 Hz, so ode15s needs ~70 internal steps per rotation.",
-            "Reference cost (this PC, earlier 205-point body, seg_per_um = 5): ~29 min of wall",
-            "time for 0.2 s of simulated time.  T_obs = 1 s with the 326-point body is not yet",
-            "timed; expect several hours (roughly 5x the simulated time and a larger system)."
+            "The filament turns at ~170 Hz, so ode15s takes ~9106 steps over T_obs = 1.0 s.",
+            "Measured runtime (v10.3.2 / v10.4.0, 24-core Intel Core i9-13900KF, MATLAB R2026a, 326-point",
+            "body, seg_per_um = 5): ~7 min 02 s wall time (~15 MiB core solver RAM)."
         ],
         "_comment_dt": "dt sets only the output sampling stride (1 ms = ~7 frames per filament rotation); ode15s adapts its internal step.",
         "T_obs": 1.0,

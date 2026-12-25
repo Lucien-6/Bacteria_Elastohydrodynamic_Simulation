@@ -242,7 +242,7 @@
     </p>
     <div class="title-meta">
       <div><b style="color:#fff;">Author</b> &nbsp; Lucien &nbsp;·&nbsp; lucien-6@qq.com</div>
-      <div><b style="color:#fff;">Version</b> &nbsp; 10.3.2 &nbsp;·&nbsp; 2026-12-09 &nbsp;·&nbsp; MIT License</div>
+      <div><b style="color:#fff;">Version</b> &nbsp; 10.4.0 &nbsp;·&nbsp; 2026-12-25 &nbsp;·&nbsp; MIT License</div>
       <div><b style="color:#fff;">Methods</b> &nbsp; RSM + RSS + Reciprocal Rotlet · Kirchhoff Rods · Block Schur · 3-Colour Jacobian · Coupled Brownian</div>
     </div>
   </div>
@@ -1052,7 +1052,7 @@
 <section>
   <div class="content">
     <span class="kicker"><span class="lang-en">Architecture</span><span class="lang-zh">架构</span></span>
-    <h2><span class="lang-en">Interactive Module Dependency Map (v10.3.2)</span><span class="lang-zh">可交互模块依赖图（v10.3.2）</span></h2>
+    <h2><span class="lang-en">Interactive Module Dependency Map (v10.4.0)</span><span class="lang-zh">可交互模块依赖图（v10.4.0）</span></h2>
     <div class="bar"></div>
     <pre class="mermaid" id="arch-mermaid">
 flowchart TD
@@ -1146,30 +1146,30 @@ flowchart TD
           <tr><td>SBT 螺旋与悬臂梁（外部）</td><td>\(\le 1.58\%\) / 1.067–1.085</td><td>\(\le 5\%\) / \([0.9,1.1]\)</td></tr>
           <tr><td>大变形弹性杆与三维甩动（外部）</td><td>\(90.1^\circ\)，\(p=1.28\) / \(\bar{\Gamma}_c=0.869\)</td><td>通过</td></tr>
         </table>
-        <p class="tiny muted lang-en">All 21 built-in checks (incl. Itô drift, Tier-1 diffusion, JSON pipeline &amp; 3-D <em>Chlamydomonas</em> dry-run) pass in 54.2 s; full paper reproduction via <code>reproduce_paper.m</code>.</p>
-        <p class="tiny muted lang-zh">全部 21 项内置检验（含 Itô 漂移、Tier-1 扩散、完整 JSON 流水线与三维<em>衣藻</em> dry-run）54.2 s 全通过；论文一键复现见 <code>reproduce_paper.m</code>。</p>
+        <p class="tiny muted lang-en">All 22 built-in checks (incl. Itô drift, Tier-1 diffusion, lagged-Jacobian fallback, JSON pipeline &amp; 3-D <em>Chlamydomonas</em> dry-run) pass in ~35–42 s; full paper reproduction via <code>reproduce_paper.m</code>.</p>
+        <p class="tiny muted lang-zh">全部 22 项内置检验（含 Itô 漂移、Tier-1 扩散、滞后雅可比回退、完整 JSON 流水线与三维<em>衣藻</em> dry-run）约 35–42 s 全通过；论文一键复现见 <code>reproduce_paper.m</code>。</p>
       </div>
       <div>
-        <h3 class="lang-en">v10.3.2 Speedups (<code>cpc_performance_benchmark</code>)</h3>
-        <h3 class="lang-zh">v10.3.2 加速比（<code>cpc_performance_benchmark</code>）</h3>
+        <h3 class="lang-en">v10.4.0 Speedups (<code>cpc_performance_benchmark</code>)</h3>
+        <h3 class="lang-zh">v10.4.0 加速比（<code>cpc_performance_benchmark</code>）</h3>
         <table class="lang-en">
           <tr><th>Case (\(N_B, M\))</th><th>RHS speedup</th><th>Jac speedup</th><th>Rel. diff</th></tr>
-          <tr><td>Bare capsule (306, 0)</td><td><strong>123.8×</strong> (0.052 ms)</td><td><strong>237.9×</strong> (0.22 ms)</td><td>\(3.0{\times}10^{-16}\)</td></tr>
-          <tr><td>1 pilus, 30 seg (306, 1)</td><td><strong>2.47×</strong> (5.07 ms)</td><td><strong>161.4×</strong> (7.34 ms)</td><td>\(1.3{\times}10^{-12}\)</td></tr>
-          <tr><td>4 pili, 120 seg (306, 4)</td><td><strong>1.44×</strong> (28.1 ms)</td><td><strong>428.8×</strong> (34.0 ms)</td><td>\(1.8{\times}10^{-12}\)</td></tr>
-          <tr><td>4 pili, 120 seg (600, 4)</td><td><strong>1.88×</strong> (43.9 ms)</td><td><strong>602.9×</strong> (50.1 ms)</td><td>\(1.7{\times}10^{-12}\)</td></tr>
+          <tr><td>Bare capsule (306, 0)</td><td><strong>69.4×</strong> (0.144 ms)</td><td><strong>128.9×</strong> (0.661 ms)</td><td>\(3.0{\times}10^{-16}\)</td></tr>
+          <tr><td>1 pilus, 30 seg (306, 1)</td><td><strong>1.98×</strong> (9.27 ms)</td><td><strong>155.4×</strong> (8.86 ms)</td><td>\(1.1{\times}10^{-12}\)</td></tr>
+          <tr><td>4 pili, 120 seg (306, 4)</td><td><strong>1.41×</strong> (29.3 ms)</td><td><strong>551.2×</strong> (35.6 ms)</td><td>\(3.0{\times}10^{-12}\)</td></tr>
+          <tr><td>4 pili, 120 seg (600, 4)</td><td><strong>1.97×</strong> (57.2 ms)</td><td><strong>604.4×</strong> (69.8 ms)</td><td>\(2.2{\times}10^{-12}\)</td></tr>
         </table>
         <table class="lang-zh">
           <tr><th>算例 (\(N_B, M\))</th><th>RHS 加速</th><th>Jac 加速</th><th>相对误差</th></tr>
-          <tr><td>裸胶囊 (306, 0)</td><td><strong>123.8×</strong> (0.052 ms)</td><td><strong>237.9×</strong> (0.22 ms)</td><td>\(3.0{\times}10^{-16}\)</td></tr>
-          <tr><td>1 纤毛 30 段 (306, 1)</td><td><strong>2.47×</strong> (5.07 ms)</td><td><strong>161.4×</strong> (7.34 ms)</td><td>\(1.3{\times}10^{-12}\)</td></tr>
-          <tr><td>4 纤毛 120 段 (306, 4)</td><td><strong>1.44×</strong> (28.1 ms)</td><td><strong>428.8×</strong> (34.0 ms)</td><td>\(1.8{\times}10^{-12}\)</td></tr>
-          <tr><td>4 纤毛 120 段 (600, 4)</td><td><strong>1.88×</strong> (43.9 ms)</td><td><strong>602.9×</strong> (50.1 ms)</td><td>\(1.7{\times}10^{-12}\)</td></tr>
+          <tr><td>裸胶囊 (306, 0)</td><td><strong>69.4×</strong> (0.144 ms)</td><td><strong>128.9×</strong> (0.661 ms)</td><td>\(3.0{\times}10^{-16}\)</td></tr>
+          <tr><td>1 纤毛 30 段 (306, 1)</td><td><strong>1.98×</strong> (9.27 ms)</td><td><strong>155.4×</strong> (8.86 ms)</td><td>\(1.1{\times}10^{-12}\)</td></tr>
+          <tr><td>4 纤毛 120 段 (306, 4)</td><td><strong>1.41×</strong> (29.3 ms)</td><td><strong>551.2×</strong> (35.6 ms)</td><td>\(3.0{\times}10^{-12}\)</td></tr>
+          <tr><td>4 纤毛 120 段 (600, 4)</td><td><strong>1.97×</strong> (57.2 ms)</td><td><strong>604.4×</strong> (69.8 ms)</td><td>\(2.2{\times}10^{-12}\)</td></tr>
         </table>
         <div class="card alt" style="margin-top:10px;">
           <h3><span class="lang-en">End-to-end &amp; parallel scaling (MATLAB R2026a, 7-rep medians)</span><span class="lang-zh">端到端与并行实测（MATLAB R2026a，7 次中位数）</span></h3>
-          <ul class="tiny lang-en"><li><strong>Deterministic settling</strong> (0.5 s, 1 pilus): 1.56 s → <strong>0.179 s</strong> (<strong>8.70×</strong> speedup; end-pos diff \(3.08{\times}10^{-6}\)).</li><li><strong>Brownian settling</strong> (0.2 s, 1 pilus): 7.59 s → <strong>1.43 s</strong> (<strong>5.31×</strong> speedup; end-pos diff \(1.37{\times}10^{-6}\)).</li><li><strong>Parallel &amp; GPU:</strong> 32-run <code>parfor</code> (1→16 workers) <strong>7.63×</strong> (115.2 → 15.1 s); 12-frame <em>E. coli</em> flow field <strong>4.34×</strong> (7.80 → 1.80 s, FP64 err \(3.01{\times}10^{-14}\)).</li></ul>
-          <ul class="tiny lang-zh"><li><strong>确定性沉降</strong>（0.5 s，1 纤毛）：1.56 s → <strong>0.179 s</strong>（提速 <strong>8.70×</strong>；终点差 \(3.08{\times}10^{-6}\)）。</li><li><strong>布朗沉降</strong>（0.2 s，1 纤毛）：7.59 s → <strong>1.43 s</strong>（提速 <strong>5.31×</strong>；终点差 \(1.37{\times}10^{-6}\)）。</li><li><strong>并行与 GPU：</strong>32 次布朗 <code>parfor</code>（1→16 核）<strong>7.63×</strong>（115.2 → 15.1 s）；12 帧大肠杆菌流场 <strong>4.34×</strong>（7.80 → 1.80 s，FP64 差 \(3.01{\times}10^{-14}\)）。</li></ul>
+          <ul class="tiny lang-en"><li><strong>Deterministic settling</strong> (0.5 s, 1 / 4 pili): <strong>8.97×</strong> (0.192 s) / <strong>15.17×</strong> (18.05 → 1.19 s; end-pos diff \(\le 3.1{\times}10^{-6}\)).</li><li><strong>Brownian settling</strong> (0.2 s, 1 pilus): 11.47 s → <strong>2.03 s</strong> (<strong>5.66×</strong> speedup; end-pos diff \(2.46{\times}10^{-6}\)).</li><li><strong>Parallel &amp; GPU:</strong> 32-run <code>parfor</code> (1→16 workers) <strong>8.06×</strong> (111.7 → 13.86 s); 12-frame <em>E. coli</em> flow field <strong>4.35×</strong> (7.63 → 1.75 s, FP64 err \(5.98{\times}10^{-14}\)).</li></ul>
+          <ul class="tiny lang-zh"><li><strong>确定性沉降</strong>（0.5 s，1 / 4 纤毛）：提速 <strong>8.97×</strong>（0.192 s）/ <strong>15.17×</strong>（18.05 → 1.19 s；终点差 \(\le 3.1{\times}10^{-6}\)）。</li><li><strong>布朗沉降</strong>（0.2 s，1 纤毛）：11.47 s → <strong>2.03 s</strong>（提速 <strong>5.66×</strong>；终点差 \(2.46{\times}10^{-6}\)）。</li><li><strong>并行与 GPU：</strong>32 次布朗 <code>parfor</code>（1→16 核）<strong>8.06×</strong>（111.7 → 13.86 s）；12 帧大肠杆菌流场 <strong>4.35×</strong>（7.63 → 1.75 s，FP64 差 \(5.98{\times}10^{-14}\)）。</li></ul>
         </div>
       </div>
     </div>
@@ -1336,8 +1336,8 @@ reproduce_paper('Stages','reviewer');</code></pre>
       </div>
       <div class="card alt">
         <h3><span class="lang-en">Why it is fast &amp; trustworthy</span><span class="lang-zh">高效与稳健保障</span></h3>
-        <ul class="small lang-en"><li>Body-frame Block Schur + 3-colour frozen-hydro Jacobian + <code>LaggedJacobian</code> deliver up to 123.8× RHS, 602.9× Jacobian &amp; 8.70× end-to-end speedups (7.63× <code>parfor</code>; 4.34× GPU+thread flow field).</li><li>21 built-in + 4 external CPC checks pass (54.2 s core); one-command paper reproduction via <code>reproduce_paper.m</code>; runtime residual/rcond diagnostics.</li><li>Unified Windows/Linux HPC engine, base-MATLAB-only, GPU/thread-accelerated 6-panel flow-field rendering &amp; clean <code>.mat</code> exports.</li></ul>
-        <ul class="small lang-zh"><li>胞体系 Block Schur + 3-着色冻结水动力 Jacobian + <code>LaggedJacobian</code> 实现最高 123.8× RHS、602.9× Jacobian 与 8.70× 端到端提速（<code>parfor</code> 7.63×；GPU+线程池流场 4.34×）。</li><li>21 项内置 + 4 项外部 CPC 检验全通过（核心 54.2 s）；<code>reproduce_paper.m</code> 一键复现论文；全程残差/条件数监控。</li><li>Windows/Linux HPC 统一引擎、纯基础 MATLAB 运行、GPU/线程池加速 6 面板流场渲染与零告警 <code>.mat</code> 导出。</li></ul>
+        <ul class="small lang-en"><li>Body-frame Block Schur + 3-colour frozen-hydro Jacobian + <code>LaggedJacobian</code> deliver up to 69.4× RHS, 604.4× Jacobian &amp; 15.17× end-to-end speedups (8.06× <code>parfor</code>; 4.35× GPU+thread flow field).</li><li>22 built-in + 4 external CPC checks pass (~35–42 s core); one-command paper reproduction via <code>reproduce_paper.m</code>; runtime residual/rcond diagnostics.</li><li>Unified Windows/Linux HPC engine, base-MATLAB-only, GPU/thread-accelerated 6-panel flow-field rendering &amp; clean <code>.mat</code> exports.</li></ul>
+        <ul class="small lang-zh"><li>胞体系 Block Schur + 3-着色冻结水动力 Jacobian + <code>LaggedJacobian</code> 实现最高 69.4× RHS、604.4× Jacobian 与 15.17× 端到端提速（<code>parfor</code> 8.06×；GPU+线程池流场 4.35×）。</li><li>22 项内置 + 4 项外部 CPC 检验全通过（核心约 35–42 s）；<code>reproduce_paper.m</code> 一键复现论文；全程残差/条件数监控。</li><li>Windows/Linux HPC 统一引擎、纯基础 MATLAB 运行、GPU/线程池加速 6 面板流场渲染与零告警 <code>.mat</code> 导出。</li></ul>
       </div>
     </div>
     <p class="tiny muted lang-en" style="margin:.32em 0 .1em 0;">Docs: <code>README.md</code> · <code>USER_GUIDE.md</code> · <code>docs/theory.md</code> · <code>validation/PROGRAM_SUMMARY.md</code> · <code>validation/README.md</code> · <code>chlamydomonas/README.md</code> · <code>CHANGELOG.md</code>.</p>
@@ -1353,7 +1353,7 @@ reproduce_paper('Stages','reviewer');</code></pre>
       </ol>
     </div>
   </div>
-  <div class="footer"><b>BacEHD — Bacteria Elastohydrodynamic Simulation</b> · v10.3.2 (2026-12-09)</div>
+  <div class="footer"><b>BacEHD — Bacteria Elastohydrodynamic Simulation</b> · v10.4.0 (2026-12-25)</div>
 </section>
 
 <!-- ============ 22. THANK YOU ============ -->
@@ -1362,7 +1362,7 @@ reproduce_paper('Stages','reviewer');</code></pre>
     <span class="kicker"><span class="lang-en">Thank You</span><span class="lang-zh">谢谢</span></span>
     <h1 style="font-size:1.85em;"><span class="lang-en">Questions &amp; Discussion</span><span class="lang-zh">提问与讨论</span></h1>
     <div class="bar" style="margin-left:auto;margin-right:auto;"></div>
-    <p class="muted" style="font-size:.68em;">BacEHD &nbsp;·&nbsp; Lucien &nbsp;·&nbsp; lucien-6@qq.com &nbsp;·&nbsp; Version 10.3.2 (2026-12-09)</p>
+    <p class="muted" style="font-size:.68em;">BacEHD &nbsp;·&nbsp; Lucien &nbsp;·&nbsp; lucien-6@qq.com &nbsp;·&nbsp; Version 10.4.0 (2026-12-25)</p>
   </div>
 </section>
 

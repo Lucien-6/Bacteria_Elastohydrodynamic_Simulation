@@ -2,7 +2,7 @@
 <html lang="en" class="scroll-smooth">
 <head>
 <meta charset="UTF-8">
-<meta name="description" content="BacEHD (Bacteria Elastohydrodynamic Simulation) v10.3.2 (MATLAB): weighted-reciprocal RSM+RSS Stokes flow with coaxial T_{0,q} antiderivatives, body-frame Block Schur & frozen-hydrodynamics 3-colour Jacobian acceleration, second-order Kirchhoff curvature stencil, signed motor torque-speed law, body-only & pilus thermal fluctuations with balancing axial torque density and held-load compensation, 21-check built-in + 4 external CPC validation & performance benchmark suite, one-command paper reproduction (reproduce_paper.m), GPU/thread-pool accelerated 2-D in-plane flow-field streamlines, JSON config, and unified Linux HPC execution.">
+<meta name="description" content="BacEHD (Bacteria Elastohydrodynamic Simulation) v10.4.0 (MATLAB): weighted-reciprocal RSM+RSS Stokes flow with coaxial T_{0,q} antiderivatives, body-frame Block Schur & frozen-hydrodynamics 3-colour Jacobian acceleration, second-order Kirchhoff curvature stencil, signed motor torque-speed law, body-only & pilus thermal fluctuations with balancing axial torque density and held-load compensation, 22-check built-in + 4 external CPC validation & performance benchmark suite, one-command paper reproduction (reproduce_paper.m), GPU/thread-pool accelerated 2-D in-plane flow-field streamlines, JSON config, and unified Linux HPC execution.">
 <title>Bacteria Elastohydrodynamic Simulation</title>
 
 <!-- Tailwind CSS -->
@@ -195,7 +195,7 @@ tailwind.config = {
       </div>
       <div>
         <h2 class="text-white font-bold text-base leading-tight">Bacteria Elastohydrodynamic Simulation</h2>
-        <p class="text-[11px] text-teal-400 mt-0.5 font-semibold tracking-wide">v10.3.2 &middot; 2026-12-09</p>
+        <p class="text-[11px] text-teal-400 mt-0.5 font-semibold tracking-wide">v10.4.0 &middot; 2026-12-25</p>
       </div>
     </div>
   </div>
@@ -256,7 +256,7 @@ tailwind.config = {
   <div class="relative max-w-4xl mx-auto text-center">
     <div class="inline-flex items-center gap-2 bg-teal-600/20 backdrop-blur-sm border border-teal-400/40 text-teal-200 text-xs font-semibold px-4 py-1.5 rounded-full mb-7 tracking-widest uppercase">
       <span class="w-1.5 h-1.5 rounded-full bg-teal-300 animate-pulse"></span>
-      Version 10.3.2 &bull; 2026-12-09
+      Version 10.4.0 &bull; 2026-12-25
     </div>
     <h1 class="text-4xl md:text-6xl font-extrabold leading-[1.08] tracking-tight mb-5">
       <span class="en">Bacteria<br><span class="bg-gradient-to-r from-teal-300 to-emerald-200 bg-clip-text text-transparent">Elastohydrodynamic Simulation</span></span>
@@ -542,6 +542,16 @@ tailwind.config = {
     </p>
     <div class="grid md:grid-cols-2 gap-6">
       <div class="md:col-span-2 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/50 dark:bg-teal-950/20 p-6">
+        <p class="text-xs font-bold text-teal-700 dark:text-teal-400 uppercase tracking-wide mb-2">v10.4.0 &mdash; 2026-12-25</p>
+        <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-2">
+          <span class="en">CPC submission release: frozen-load Jacobian, 22-check suite, coupled free-swimming &amp; root-gap benchmarks, and full Section 6 reproducibility</span><span class="zh">CPC 投稿发版：冻结载荷雅可比、22 项自动化检验、耦合自由游动与根部间隙基准及第 6 节全链路复现</span>
+        </h3>
+        <ul class="text-sm text-gray-600 dark:text-gray-400 space-y-2 list-disc list-inside">
+          <li><span class="en">Solver &amp; Jacobian hardening: differentiated thermal and background-flow moment arms once in <code>frozen_load_moment.m</code> / <code>frozen_load_arm_blocks.m</code>, kept ordinary lagged-Jacobian refreshes on <code>ode_coupled_jacobian</code> (dense FD fallback only on same-time repeat requests), restored the configurable <code>root_gap_factor</code> (default 0.5) and first-order kinematic clamp, and added <code>InitialStep</code> carry-over across Brownian restarts.</span><span class="zh">求解器与雅可比加固：通过 <code>frozen_load_moment.m</code> / <code>frozen_load_arm_blocks.m</code> 统一求导热力与背景流力臂，常规滞后雅可比刷新保持使用 <code>ode_coupled_jacobian</code>（仅同时间二次请求触发稠密差分回退），恢复可配置根部间隙系数 <code>root_gap_factor</code>（默认 0.5）与一阶固支约束，并增加布朗重启 <code>InitialStep</code> 承接。</span></li>
+          <li><span class="en">Expanded verification &amp; reproducible applications: 22 built-in + 4 external CPC checks pass in ~35&ndash;42 s (plus coupled body&ndash;flagellum free-swimming checks against Higdon/Phan-Thien, Hu et al. 2026, and Gutierrez et al. 2025, and root-gap sensitivity sweeps); integrated <em>E. coli</em> dipole decay, RFT/SBT contrasts, and cyanobacterial Cox-RFT shielding into <code>paper_export_app_plotdata.m</code> and <code>reproduce_paper.m</code> (operator speedups up to 69.4&times; RHS / 604.4&times; Jacobian / 8.97&ndash;15.17&times; deterministic and 5.66&times; Brownian end-to-end; 8.06&times; <code>parfor</code>; 4.35&times; GPU+thread flow field).</span><span class="zh">扩展验证与可复现应用：22 项内置 + 4 项外部 CPC 检验约 35&ndash;42 s 全通过（新增针对 Higdon/Phan-Thien、Hu et al. 2026 与 Gutierrez et al. 2025 的耦合自由游动基准及根部间隙敏感性扫描）；将大肠杆菌力偶极子衰减、RFT/SBT 对照与蓝藻 Cox-RFT 屏蔽计算纳入 <code>paper_export_app_plotdata.m</code> 与 <code>reproduce_paper.m</code>（算子与端到端提速最高 69.4&times; RHS / 604.4&times; 雅可比 / 8.97&ndash;15.17&times; 确定性与 5.66&times; 布朗端到端；16 核 <code>parfor</code> 8.06&times;；12 帧 GPU+线程池流场 4.35&times;）。</span></li>
+        </ul>
+      </div>
+      <div class="md:col-span-2 rounded-xl border border-gray-200 dark:border-navy-700 bg-gray-50/50 dark:bg-navy-950/20 p-6">
         <p class="text-xs font-bold text-teal-700 dark:text-teal-400 uppercase tracking-wide mb-2">v10.3.2 &mdash; 2026-12-09</p>
         <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-2">
           <span class="en">Tier-2 adiabatic held-load alignment, updated benchmarks &amp; publication-figure polish</span><span class="zh">Tier-2 绝热保持载荷公式对齐、基准重测与论文配图精修</span>
@@ -2185,7 +2195,7 @@ pili_config(2).active_moment.a2            = 0;</code></pre>
         <li>Lucien &middot; <a href="mailto:lucien-6@qq.com" class="hover:text-teal-400 transition">lucien-6@qq.com</a></li>
         <li>MATLAB R2022a+</li>
         <li>MIT License</li>
-        <li>v10.3.2 &middot; 2026-12-09</li>
+        <li>v10.4.0 &middot; 2026-12-25</li>
       </ul>
     </div>
   </div>

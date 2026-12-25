@@ -11,7 +11,7 @@ function [results, output_dir] = paper_run_compare_thermal(thermal_case, t_obs, 
 %    Geometry: example capsule, four straight 3 um pili at sites 2, 4, 8 and
 %    10 (left junction +y, left junction -y, right junction -z, right
 %    junction +z), clamped, passive.  Standard sinking densities.
-%    Output step dt = 0.001 s, Brownian interval dt_B = 0.002 s, eight BLAS
+%    Output step dt = 0.002 s, Brownian interval dt_B = 0.002 s, eight BLAS
 %    threads.  For these pili the adiabatic window of the joint scheme
 %    (n_o = 2) is narrow: the slowest held bending mode relaxes in 2.3 ms and
 %    the fastest thermal mode in 9.0 ms, so dt_B = 2 ms is the value that
@@ -22,7 +22,8 @@ function [results, output_dir] = paper_run_compare_thermal(thermal_case, t_obs, 
 %    T_obs < 3 s appends '-smoke' to the case name.
 %
 %    opts (optional struct) sets .body_seed (default 20261112; the pilus
-%    seeds are body_seed + 1..4) and .case_name (default as above) for the
+%    seeds are body_seed + 1..4), .case_name (default as above),
+%    .blas_threads (default 8), and .silent (default false) for the
 %    independent realisations of paper_cyano_thermal_ensemble.
 %
 %  Syntax:
@@ -37,6 +38,7 @@ function [results, output_dir] = paper_run_compare_thermal(thermal_case, t_obs, 
 %  Updated: 2026-12-04 — dt_B = 2 ms (was 1 ms, below half the slowest held
 %           relaxation time, which run_simulation flagged).
 %  Updated: 2026-12-05 — optional seed and case name for ensemble members.
+%  Updated: 2026-12-21 — set dt = 2 ms to match dt_B = 2 ms (animation_skip = 5).
 
 if nargin < 1 || isempty(thermal_case)
     thermal_case = 'full';
@@ -49,11 +51,22 @@ if nargin < 3 || isempty(opts)
 end
 thermal_case = lower(char(thermal_case));
 
-n_threads_prev = maxNumCompThreads(8);
+blas_threads = 8;
+if isfield(opts, 'blas_threads') && ~isempty(opts.blas_threads)
+    blas_threads = opts.blas_threads;
+end
+silent_flag = false;
+if isfield(opts, 'silent') && ~isempty(opts.silent)
+    silent_flag = logical(opts.silent);
+end
+
+n_threads_prev = maxNumCompThreads(blas_threads);
 restore_threads = onCleanup(@() maxNumCompThreads(n_threads_prev));
 n_threads = maxNumCompThreads;
-fprintf('[COMPARE] case=%s  T_obs=%.4g s  maxNumCompThreads=%d\n', ...
-    thermal_case, t_obs, n_threads);
+if ~silent_flag
+    fprintf('[COMPARE] case=%s  T_obs=%.4g s  maxNumCompThreads=%d\n', ...
+        thermal_case, t_obs, n_threads);
+end
 
 proj = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 old_dir = cd(proj);
@@ -121,7 +134,7 @@ cfg.AbsTol = 1e-4;
 cfg.RelTol = 1e-4;
 cfg.delta = pi / 20;
 cfg.tlim = 7200;
-cfg.dt = 1e-3;
+cfg.dt = 2e-3;
 cfg.enable_brown = true;
 cfg.Temper = 293.15;
 cfg.dt_B = 2e-3;
@@ -130,22 +143,26 @@ cfg.pili_brown_orders = 2;
 cfg.preview_initial = false;
 cfg.generate_animation = false;
 cfg.animation_fps = 30;
-cfg.animation_skip = 10;
+cfg.animation_skip = 5;
 cfg.auto_confirm = true;
 cfg.compute_flowfield = false;
-cfg.silent = false;
+cfg.silent = silent_flag;
 cfg.flowfield_grid_spacing = 0.05;
 cfg.flowfield_grid_range = 10.0;
 cfg.flowfield_quiver_skip = 5;
 cfg.flowfield_chunk_size = 2000;
 cfg.background_flow = struct('type', 'off');
 
-fprintf('[COMPARE] output case_name=%s  sites=%s  body_seed=%d  pili_seeds=%s\n', ...
-    cfg.case_name, mat2str(sites), body_seed, mat2str(pili_seeds));
+if ~silent_flag
+    fprintf('[COMPARE] output case_name=%s  sites=%s  body_seed=%d  pili_seeds=%s\n', ...
+        cfg.case_name, mat2str(sites), body_seed, mat2str(pili_seeds));
+end
 t_wall = tic;
 [results, ~, output_dir] = run_simulation(cfg);
-fprintf('[COMPARE] finished in %.1f s -> %s\n', toc(t_wall), output_dir);
-if isstruct(results) && isfield(results, 't')
-    fprintf('[COMPARE] saved samples %d, t_end=%.4g s\n', numel(results.t), results.t(end));
+if ~silent_flag
+    fprintf('[COMPARE] finished in %.1f s -> %s\n', toc(t_wall), output_dir);
+    if isstruct(results) && isfield(results, 't')
+        fprintf('[COMPARE] saved samples %d, t_end=%.4g s\n', numel(results.t), results.t(end));
+    end
 end
 end

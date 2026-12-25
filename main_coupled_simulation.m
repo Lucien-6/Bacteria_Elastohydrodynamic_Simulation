@@ -47,7 +47,8 @@
 %  Updated: 2026-12-04 — v10.3.0: reproduce_paper.m master entry, validation/ consolidation, publication case suite, and shared cpc_style.py.
 %  Updated: 2026-12-07 — v10.3.1: free-torsion projection, coaxial T_{0,q} antiderivatives, Tier-2 held-load compensation, and 21-check CPC suite.
 %  Updated: 2026-12-09 — v10.3.2: remove body f_comp from Tier-2 held-load drift compensation to match adiabatic Eq. (S7); sync MWE docs and figure polish.
-%  Documentation release: 10.3.2 (2026-12-09) - see README.md / CHANGELOG.md
+%  Updated: 2026-12-25 — v10.4.0: CPC submission release (frozen-load Jacobian, 22-check suite, coupled free-swimming & root-gap checks, end-to-end Sec. 6 plotdata exports).
+%  Documentation release: 10.4.0 (2026-12-25) - see README.md / CHANGELOG.md
 
 close all force;
 clear; clc;

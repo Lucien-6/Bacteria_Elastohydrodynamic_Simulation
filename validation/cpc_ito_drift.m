@@ -4,7 +4,7 @@ function summary = cpc_ito_drift(varargin)
 %  Description:
 %    The body-only Brownian scheme holds the generalised force
 %    f = M_eff^{-1} L_eff eta sqrt(dt_B) / dt_B constant over one interval.
-%    Eq. (12) of the paper states that the mean body displacement is then
+%    Eq. (11) of the paper states that the mean body displacement is then
 %    kB T div(M_eff) dt_B to leading order, with translational part
 %    kB T eps_ijn M_TR(n, j).  The mean is computed without sampling error:
 %    one interval is integrated from the same state with eta = 0 and with
@@ -15,12 +15,12 @@ function summary = cpc_ito_drift(varargin)
 %
 %    Cases (gravity off, initial state at rest):
 %      offset_sphere  rigid sphere (a = 1 um, N = 300) whose reference point
-%                     lies d = 0.5 um from its centre; Eq. (12) gives 2 D_r d
+%                     lies d = 0.5 um from its centre; Eq. (11) gives 2 D_r d
 %                     with D_r of the discretised sphere, not the Stokes value
 %      pilus_stiff    capsule (N = 300) with one 3 um pilus at site 2, E x 1e4
 %      pilus          the same cell at the default E = 3.279e8 Pa
 %
-%    For the pilus cases Eq. (12) is also evaluated with the rigid-shape
+%    For the pilus cases Eq. (11) is also evaluated with the rigid-shape
 %    mobility M_rigid (pilus frozen in its straight rest shape,
 %    pba_linear_model), and the ratio of the rotational traces of M_rigid
 %    and M_eff is reported.  M_eff is the instantaneous mobility that the
@@ -33,13 +33,13 @@ function summary = cpc_ito_drift(varargin)
 %
 %  Output:
 %    summary - struct with .table (one row per case and dt_B) and .passed
-%              (offset_sphere within 1e-3 of Eq. (12) at every dt_B).  The
+%              (offset_sphere within 1e-3 of Eq. (11) at every dt_B).  The
 %              table is written to <OutDir>/ito_drift.csv unless OutDir is
 %              empty ('' by request; default output/cpc_checks).
 %
 %  Author:  Lucien (lucien-6@qq.com)
 %  Created: 2026-12-04
-%  Updated: 2026-12-04 — Eq. (12) with the rigid-shape mobility for the pilus cases.
+%  Updated: 2026-12-04 — Eq. (11) with the rigid-shape mobility for the pilus cases.
 
 ip = inputParser;
 addParameter(ip, 'DtB', [0.05, 0.02, 0.01, 0.005]);
@@ -80,7 +80,7 @@ for c = 1:numel(ip.Results.Cases)
         end
         drift_rigid = kT_U0 * axial(lm.mu_rigid(1:3, 4:6));
         rr_ratio = trace(lm.mu_rigid(4:6, 4:6)) / trace(lm.mu_body(4:6, 4:6));
-        fprintf('  %-13s Eq. (12) with M_rigid %.5f um/s | tr M_rigid,RR / tr M_eff,RR = %.3f\n', ...
+        fprintf('  %-13s Eq. (11) with M_rigid %.5f um/s | tr M_rigid,RR / tr M_eff,RR = %.3f\n', ...
             name, 1e6 * norm(drift_rigid), rr_ratio);
     end
     for dt_B = ip.Results.DtB(:).'
@@ -99,7 +99,7 @@ for c = 1:numel(ip.Results.Cases)
             'VariableNames', {'case_id', 'dt_B_s', 'drift_eq12_um_s', 'drift_sim_um_s', ...
             'drift_eq12_vec_um_s', 'drift_sim_vec_um_s', 'rel_err', ...
             'drift_eq12_rigid_um_s', 'rr_rigid_over_eff'}); %#ok<AGROW>
-        fprintf('  %-13s dt_B = %.3f s | Eq. (12) %.5f um/s | realised %.5f um/s | rel err %.2e\n', ...
+        fprintf('  %-13s dt_B = %.3f s | Eq. (11) %.5f um/s | realised %.5f um/s | rel err %.2e\n', ...
             name, dt_B, 1e6 * norm(drift_pred), 1e6 * norm(drift_sim), rel_err);
     end
     clear cleanup

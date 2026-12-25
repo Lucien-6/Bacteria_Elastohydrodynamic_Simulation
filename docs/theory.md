@@ -4,8 +4,8 @@ English | [中文](theory.zh-CN.md)
 [Back to README](../README.md)
 
 > **Author:** Shangping Lu (Lucien, [lucien-6@qq.com](mailto:lucien-6@qq.com))  
-> **Updated:** 2026-12-09  
-> **Version:** 10.3.2
+> **Updated:** 2026-12-25  
+> **Version:** 10.4.0
 
 This document describes the physical model and the numerical methods. Practical run instructions are in [`../USER_GUIDE.md`](../USER_GUIDE.md), and release history is in [`../CHANGELOG.md`](../CHANGELOG.md).
 
@@ -80,13 +80,11 @@ F_{\mathrm{sink}} = (\rho_{\mathrm{bac}} - \rho_{\mathrm{fluid}})\, V_{\mathrm{b
 
 where $V_{\mathrm{body}}$ is the capsule volume in parametric mode or the alpha-shape volume in custom mode. Gravity enters the ODE right-hand side as $\mathbf{R}_{1:3} = -E_g\,\hat{\mathbf{g}}$ with $\hat{\mathbf{g}} = [0,0,-1]^\mathsf{T}$.
 
-The root–body gap (dimensional) is
-
-```math
-\mathrm{dis} = 1.1\,(\varepsilon_{\mathrm{body}}L_0 + r_{\mathrm{pili}}),
-```
-
-passed to `pili_building` / `custom_pili_building` to keep regularized kernels separated at the pilus root. It uses the body regularization length of §5.1 and the physical pilus radius, so it does not depend on `hydro_radius_factor` (§5.2).
+The filament root is offset from the body surface along the outward attachment direction by
+\[
+d = f_{\mathrm{gap}}\,(\varepsilon_{\mathrm{body}}+\varepsilon_{\mathrm{pili}}),
+\]
+where \(\varepsilon_{\mathrm{pili}}\) is the pilus hydrodynamic regularisation length and the default factor is \(f_{\mathrm{gap}}=0.5\). The factor is the user setting `root_gap_factor`. The offset keeps the root node off the body quadrature points. Refining \(N_{\mathrm{body}}\) changes \(\varepsilon_{\mathrm{body}}\) and therefore the gap.
 
 Additional model inputs use the same reference scales:
 
@@ -174,7 +172,7 @@ For pili, the regularization length is tied to the physical radius by a calibrat
 \qquad \beta = \sqrt{2}\ \text{(default)}.
 ```
 
-Unlike body RSM regularization, this length is not a numerical parameter to send toward zero: it sets the hydrodynamic radius of the pilus.  A centreline line of regularized singularities is not a no-slip cylinder, and its effective radius differs between translation and axial rotation, so $\beta=1$ (used up to 8.5.1) is not a calibrated choice.  The bending stiffness always uses the physical $r_{\mathrm{pili}}$, and the root gap `dis` is computed from it as well.  For the Cortez (2018) 7/2 blob, tested on a straight filament at its mid-point ($r_{\mathrm{pili}}/L_{\mathrm{pili}}=3\times10^{-3}$, 100 segments):
+Unlike body RSM regularization, this length is not a numerical parameter to send toward zero: it sets the hydrodynamic radius of the pilus.  A centreline line of regularized singularities is not a no-slip cylinder, and its effective radius differs between translation and axial rotation, so $\beta=1$ (used up to 8.5.1) is not a calibrated choice.  The bending stiffness always uses the physical $r_{\mathrm{pili}}$.  For the Cortez (2018) 7/2 blob, tested on a straight filament at its mid-point ($r_{\mathrm{pili}}/L_{\mathrm{pili}}=3\times10^{-3}$, 100 segments):
 
 - **Axial twist.**  The regularised-rotlet-segment line has the drag $\xi_t=2\pi\mu\varepsilon^2$ per unit length (checked numerically, ratio $1.0000$), whereas a no-slip cylinder has $4\pi\mu r^2$ (Walker et al. 2020, Eq. 24; Maxian et al. 2022, Sec. II A 3).  They agree for $\varepsilon=\sqrt2\,r$; with $\beta=1$ the twist drag was half of the cylinder value.
 - **Translation.**  The regularization radius of the Rotne–Prager–Yamakawa line, $\hat a=r\,e^{3/2}/4\approx1.12\,r$, reproduces the slender-body theory of a cylinder of radius $r$ (Maxian et al. 2021–2023).  For the present blob the same translational mobility, perpendicular and parallel, is obtained for $\varepsilon=\sqrt{e}\,r\approx1.649\,r$ (analytic and numerical).  With $\beta=\sqrt2$ the mid-filament mobility is $2.4\,\%$ (perpendicular) and $2.9\,\%$ (parallel) above that reference, with $\beta=1$ it was $7.9\,\%$ and $9.4\,\%$ above.
@@ -305,7 +303,7 @@ Because the cell body is rigid, its self-interaction RSM mobility block \(\mathb
 
 This reduces the per-step dense LU factorization from \(O((3N_{\mathrm{body}} + 3N_{\mathrm{pili}})^3)\) to \(O((3N_{\mathrm{pili}})^3)\) while remaining algebraically equivalent to the dense assembly (machine-precision agreement modulo conditioning, verified by `validation/cpc_performance_benchmark.m`). For bare-body runs (\(M = 0\)), the precomputed \(6\times 6\) resistance matrix is rotated directly into the laboratory frame (`160x` faster at \(N_{\mathrm{body}}=306\)).
 
-For stiff `ode15s` Newton iterations, the dominant \(O(N_k^4)\) stiffness arises from the local Kirchhoff elastic restoring moments \(\partial \mathbf{R}/\partial \mathbf{Z}\) while the hydrodynamic resistance \(\mathrm{lin\_sys}(\mathbf{Z})\) varies smoothly at \(O(1)\). `ode_coupled_jacobian` therefore assembles and LU-factors \(\mathrm{lin\_sys}(\mathbf{Z})\) once, evaluates \(\partial \mathbf{R}/\partial (\theta,\phi,\psi)\) using stride-3 banded graph colouring for local stencils (falling back automatically to exact column-wise perturbations for non-local tip-to-root integrated `traveling_wave` moments, plus individual root columns and exact linearized motor torque–speed feedback), and computes the Jacobian via one multi-RHS back-substitution—achieving 186×–618× Jacobian speedups over the full finite-difference Jacobian without altering the ODE RHS or local error control, with automatic fallback to finite-difference Jacobians if Newton fails. Across Brownian restarts, `LaggedJacobian` reuses the cached Jacobian up to `jacobian_max_age` intervals and refreshes via `ode_coupled_jacobian` on demand or after basis rotations.
+For stiff `ode15s` Newton iterations, the dominant \(O(N_k^4)\) stiffness arises from the local Kirchhoff elastic restoring moments \(\partial \mathbf{R}/\partial \mathbf{Z}\) while the hydrodynamic resistance \(\mathrm{lin\_sys}(\mathbf{Z})\) varies smoothly at \(O(1)\). `ode_coupled_jacobian` therefore assembles and LU-factors \(\mathrm{lin\_sys}(\mathbf{Z})\) once, evaluates \(\partial \mathbf{R}/\partial (\theta,\phi,\psi)\) using stride-3 banded graph colouring for local stencils (falling back automatically to exact column-wise perturbations for non-local tip-to-root integrated `traveling_wave` moments, plus individual root columns and exact linearized motor torque–speed feedback), and computes the Jacobian via one multi-RHS back-substitution—achieving 186×–618× Jacobian speedups over the full finite-difference Jacobian without altering the ODE RHS or local error control. The derivative includes the moment arm of a thermal or background load held fixed with \(A\) and \(Q\). Across Brownian restarts, `LaggedJacobian` reuses that fast Jacobian up to `jacobian_max_age` intervals. A later request at a new time refreshes it; a second fresh request at the same time, or a segment that still fails, uses finite differences.
 
 ## 7. Elastic Rod Moments
 
@@ -628,15 +626,24 @@ converged solution.  A stale \(\tilde{\mathbf{J}}\) therefore changes only the
 convergence rate, not the discretisation.  Re-evaluating the dense
 finite-difference Jacobian at every restart costs \(n_\text{ode}\) right-hand-side
 evaluations and dominated the cost of a Brownian node
-(70–85 % for four pili), so the last exact Jacobian is re-used
-(`LaggedJacobian.m`): refreshed when `ode15s` asks for \(\mathbf{J}\) a second time
-inside the same call (Newton failure), after an Euler-basis rotation, and when it
-is `cfg.jacobian_max_age` nodes old.  For the four-pilus validation case
+(70–85 % for four pili), so the last Jacobian is re-used
+(`LaggedJacobian.m`).  Ordinary refreshes, including a later request at a
+new time, an Euler-basis rotation, and a cache older than
+`cfg.jacobian_max_age` nodes, call `ode_coupled_jacobian`.  Finite
+differences are used only when `ode15s` asks for a second fresh Jacobian at
+the same time, which is the signal that the fast Jacobian at that state did
+not converge; a segment that still errors or stops prematurely is re-run
+with the default Jacobian.  For the four-pilus validation case
 (N_body = 200, 5 segments/µm, stiffness \(|\lambda|_\max\approx9\times10^{7}\) in
 units of \(T_0^{-1}\)) the spectral radius of the contraction matrix stayed
 \(\le0.17\) for a Jacobian up to 64 nodes old at the actual step sizes
 (\(h\le1.7\times10^{-3}\)); same-seed trajectories agree with the fresh-Jacobian
-solution to \(\sim10^{-5}\) relative.  `cfg.jacobian_reuse=false` restores the
+solution to \(\sim10^{-5}\) relative.  On the production four-pilus Tier-2 case
+(seed 20261112, 10 s, \(\Delta t_B=2\,\mathrm{ms}\), 8 BLAS threads, 2026-12-18)
+the same rule left every dense finite-difference Jacobian uncalled.  The
+integration took 2 h 56 min, against 3 h 23 min and a 19.7 s segment in the
+2026-12-09 log; the longest segment was 4.0 s, and the same-seed state at
+10 s differed by less than \(3\times10^{-4}\).  `cfg.jacobian_reuse=false` restores the
 8.5.0 behaviour bit-for-bit.
 
 ### 10.4 Thermal fluctuations of the pili (v9.0.0)

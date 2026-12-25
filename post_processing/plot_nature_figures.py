@@ -181,8 +181,8 @@ def fig_brownian() -> plt.Figure:
     apply_cpc_style()
     fig, axes = plt.subplots(1, 2, figsize=(W140, 62 * MM), layout="constrained")
     specs = [
-        (axes[0], dt, dt_se, 0.05, r"$D_{\mathrm{t}}\,/\,D_{\mathrm{t,pred}}$"),
-        (axes[1], dr, dr_se, 0.02, r"$D_{\mathrm{r}}\,/\,D_{\mathrm{r,pred}}$"),
+        (axes[0], dt, dt_se, 0.05, r"$D_t\,/\,D_{t,\mathrm{pred}}$"),
+        (axes[1], dr, dr_se, 0.02, r"$D_r\,/\,D_{r,\mathrm{pred}}$"),
     ]
     for ax, y, se, band_half, ylabel in specs:
         ax.axhspan(1.0 - band_half, 1.0 + band_half, color=BAND, alpha=0.80, zorder=0)
@@ -242,6 +242,7 @@ def fig_convergence() -> plt.Figure:
 
     apply_cpc_style()
     fig, axes = plt.subplots(2, 3, figsize=(W170, 110 * MM), layout="constrained")
+    fig.get_layout_engine().set(w_pad=5.0 / 72.0, h_pad=5.0 / 72.0, wspace=0.04, hspace=0.07)
     ax_a, ax_b, ax_c, ax_d, ax_e, ax_f = axes.ravel()
 
     for frame, color, mk, ls, label in (
@@ -252,7 +253,8 @@ def fig_convergence() -> plt.Figure:
         _curve(ax_a, frame["sweep_value"], percent(frame["V_rel_to_ref"]), color, mk, ls, label)
     reference_line(ax_a, 0.0)
     ax_a.axvline(300, color=GREY, lw=0.7, ls=":", zorder=0)
-    ax_a.text(318, 0.02, "default", transform=ax_a.get_xaxis_transform(), fontsize=6.0, color=CHARCOAL)
+    ax_a.margins(y=0.15)
+    ax_a.text(318, 0.90, "default", transform=ax_a.get_xaxis_transform(), fontsize=6.0, color=CHARCOAL)
     ax_a.set_xlabel(r"$N_{\mathrm{body}}$")
     ax_a.set_ylabel(r"$\Delta V_{\mathrm{sink}}\,/\,V_{\mathrm{ref}}$ (%)")
     ax_a.legend(loc="upper right", fontsize=6.4)
@@ -284,7 +286,7 @@ def fig_convergence() -> plt.Figure:
     )
     ax_d.set_xscale("log")
     ax_d.set_yscale("log")
-    ax_d.set_ylim(1e-4, 1e-3)
+    ax_d.set_ylim(1e-4, 1.8e-3)
     ax_d.yaxis.set_major_locator(FixedLocator([1e-4, 2e-4, 5e-4, 1e-3]))
     ax_d.yaxis.set_major_formatter(FixedFormatter(
         [r"$10^{-4}$", r"$2\times10^{-4}$", r"$5\times10^{-4}$", r"$10^{-3}$"]))
@@ -307,7 +309,7 @@ def fig_convergence() -> plt.Figure:
 
     for ax in axes.ravel():
         polish_ax(ax, log_clean=(ax is ax_d))
-    add_panel_labels(fig, axes=axes, dx_pt=-10.0, dy_pt=3.0)
+    add_panel_labels(fig, axes=axes, dx_pt=-10.0, dy_pt=4.5)
     return fig
 
 
@@ -332,17 +334,17 @@ def fig_capsule() -> plt.Figure:
 
     apply_cpc_style()
     fig, axes = plt.subplots(1, 2, figsize=(W140, 58 * MM), layout="constrained")
-    axes[0].plot(dense, _analytic_sink(dense, v0, v90), color=ORANGE, lw=1.1, label=r"$V_0\cos^2\alpha+V_{90}\sin^2\alpha$")
+    axes[0].plot(dense, _analytic_sink(dense, v0, v90), color=ORANGE, lw=1.1, label=r"$V_0\,\cos^2\!\alpha + V_{90}\,\sin^2\!\alpha$")
     axes[0].plot(table["alpha_deg"], table["V_sink_um_s"], lw=0, label="Simulation", **marker_style(BLUE, "o", size=4.4))
     axes[0].set_xlabel(r"Tilt $\alpha$ (°)")
-    axes[0].set_ylabel(r"$V_{\mathrm{sink}}$ (µm s$^{-1}$)")
+    axes[0].set_ylabel(r"$V_{\mathrm{sink}}$ (µm/s)")
     axes[0].set_xlim(-3, 93)
     axes[0].legend(loc="lower right")
 
-    axes[1].plot(dense, _analytic_drift(dense, v0, v90) * 1e3, color=ORANGE, lw=1.1, label=r"$|V_{90}-V_0|\sin\alpha\cos\alpha$")
+    axes[1].plot(dense, _analytic_drift(dense, v0, v90) * 1e3, color=ORANGE, lw=1.1, label=r"$|V_{90}-V_0|\,\sin\alpha\,\cos\alpha$")
     axes[1].plot(table["alpha_deg"], table["drift_x_um_s"] * 1e3, lw=0, label="Simulation", **marker_style(BLUE, "o", size=4.4))
     axes[1].set_xlabel(r"Tilt $\alpha$ (°)")
-    axes[1].set_ylabel(r"Horizontal drift ($10^{-3}$ µm s$^{-1}$)")
+    axes[1].set_ylabel(r"Horizontal drift ($10^{-3}$ µm/s)")
     axes[1].set_xlim(-3, 93)
     axes[1].set_ylim(-0.6, 16.5)
     axes[1].legend(loc="upper left")
@@ -389,7 +391,7 @@ def fig_motor() -> plt.Figure:
     axes[0].legend(loc="lower right")
 
     axes[1].plot(beta_line, _omega_analytic(beta_line), color=ORANGE, lw=1.1, label="Analytic")
-    axes[1].plot(betas["beta"], betas["omega_rel_Hz"], lw=0, label="Simulation (10 µm$^{-1}$)", **marker_style(BLUE, "o", size=4.5))
+    axes[1].plot(betas["beta"], betas["omega_rel_Hz"], lw=0, label="Simulation (10 seg/µm)", **marker_style(BLUE, "o", size=4.5))
     axes[1].set_xlim(0.92, 1.78)
     axes[1].set_xlabel(r"Hydrodynamic radius factor $\beta$")
     axes[1].set_ylabel(r"Rotor frequency $f_{\mathrm{rel}}$ (Hz)")
@@ -419,7 +421,7 @@ def _fdt_display_rows(part: pd.DataFrame, tau_cap: float = 0.305) -> pd.DataFram
 # ---------------------------------------------------------------------------
 def fig_fdt() -> plt.Figure:
     table = load_csv("validation_fdt.csv")
-    have_thermal = {"VAL-ein-th-pili1", "VAL-ein-th-pili4"}.issubset(set(table["id"]))
+    ids = set(table["id"])
     use_lin = {"R_T_lin", "R_R_lin", "R_R_lin_valid_window"}.issubset(set(table.columns))
     col_rt = "R_T_lin" if use_lin else "R_T"
     col_rt_se = "R_T_lin_se" if use_lin else "R_T_se"
@@ -427,11 +429,16 @@ def fig_fdt() -> plt.Figure:
     col_rr_se = "R_R_lin_se" if use_lin else "R_R_se"
     col_valid = "R_R_lin_valid_window" if use_lin else "R_R_valid_window"
 
-    if have_thermal:
-        filaments = [
-            ("VAL-ein-th-pili1", "Capsule + 1 pilus", GREEN, "^", "-.", 0.002, False),
-            ("VAL-ein-th-pili4", "Capsule + 4 pili", PINK, "D", ":", 0.005, False),
-        ]
+    # Plot each thermalised-filament ensemble that is already complete.
+    # The body-only filament rows are the fallback only when neither thermal
+    # ensemble is in the table, so a finished one-pilus case is not hidden
+    # while the four-pilus ensemble is still running.
+    filaments = []
+    if "VAL-ein-th-pili1" in ids or "VAL-ein-th-pili4" in ids:
+        if "VAL-ein-th-pili1" in ids:
+            filaments.append(("VAL-ein-th-pili1", "Capsule + 1 pilus", GREEN, "^", "-.", 0.002, False))
+        if "VAL-ein-th-pili4" in ids:
+            filaments.append(("VAL-ein-th-pili4", "Capsule + 4 pili", PINK, "D", ":", 0.005, False))
     else:
         filaments = [
             ("VAL-ein-pili1", "Capsule + 1 pilus", GREEN, "^", "-.", 0.002, False),
@@ -439,7 +446,7 @@ def fig_fdt() -> plt.Figure:
         ]
     series = [
         ("VAL-ein-sphere", "Sphere", BLUE, "o", "-", -0.005, False),
-        ("VAL-ein-sphere-fine", r"Sphere, $\Delta t_{\mathrm{B}}=0.01$ s", BLUE, "o", "--", 0.0, True),
+        ("VAL-ein-sphere-fine", r"Sphere, $\Delta t_B = 10$ ms", BLUE, "o", "--", 0.0, True),
         ("VAL-ein-nopili", "Capsule", ORANGE, "s", "-", -0.002, False),
         *filaments,
     ]
@@ -473,11 +480,11 @@ def fig_fdt() -> plt.Figure:
         )
 
     ylabels = (
-        (r"$\mathrm{Var}|\Delta \mathbf{X}|\,/\,\mathrm{Var}_{\mathrm{T,lin}}(\tau)$",
-         r"$\mathrm{Var}|\Delta \boldsymbol{\theta}|\,/\,\mathrm{Var}_{\mathrm{R,lin}}(\tau)$")
+        (r"$\langle|\Delta \mathbf{X}|^2\rangle\,/\,\mathrm{Var}_{\mathrm{T,lin}}(\tau)$",
+         r"$\langle|\Delta \boldsymbol{\theta}|^2\rangle\,/\,\mathrm{Var}_{\mathrm{R,lin}}(\tau)$")
         if use_lin
-        else (r"Var$|\Delta X|\,/\,(6\,D_{\mathrm{t}}\,\tau)$",
-              r"Var$|\Delta\theta|\,/\,(6\,D_{\mathrm{r}}\,\tau)$")
+        else (r"$\langle|\Delta \mathbf{X}|^2\rangle\,/\,(6\,D_t\,\tau)$",
+              r"$\langle|\Delta \boldsymbol{\theta}|^2\rangle\,/\,(6\,D_r\,\tau)$")
     )
     for ax, ylabel in zip(axes, ylabels):
         ax.axhspan(0.90, 1.10, color="#EEF3F7", zorder=0)
@@ -547,14 +554,15 @@ def fig_inverse() -> plt.Figure:
         return np.unwrap(np.angle(_complex_coeff(coef, real_col)))
 
     apply_cpc_style()
-    fig, axes = plt.subplots(2, 3, figsize=(W170, 98 * MM), layout="constrained", sharex=True)
+    fig, axes = plt.subplots(2, 3, figsize=(W170, 106 * MM), layout="constrained", sharex=True)
+    fig.get_layout_engine().set(w_pad=5.0 / 72.0, h_pad=5.0 / 72.0, wspace=0.05, hspace=0.13)
     pairs = (
         (axes[0, 0], amplitude(table_coef, 1), amplitude(fit_coef, 1), r"$|q_1|$ ($EI/L$)"),
         (axes[0, 1], phase_of(table_coef, 1), phase_of(fit_coef, 1), r"Phase of $q_1$ (rad)"),
         (axes[0, 2], table_coef[:, 0], fit_coef[:, 0], r"Static moment $c_0$ ($EI/L$)"),
         (axes[1, 0], amplitude(table_coef, 3), amplitude(fit_coef, 3), r"$|q_2|$ ($EI/L$)"),
         (axes[1, 1], *_q2_phase(table_coef, fit_coef), r"Relative phase of $q_2$ (rad)"),
-        (axes[1, 2], table_q, fit_q, r"Instantaneous $q(s)$ ($EI/L$)"),
+        (axes[1, 2], table_q, fit_q, r"Instantaneous $q_\parallel(s)$ ($EI/L$)"),
     )
     for ax, table_y, fit_y, ylabel in pairs:
         ax.plot(arc, table_y, color=BLUE, lw=1.05, label="Inverse table")

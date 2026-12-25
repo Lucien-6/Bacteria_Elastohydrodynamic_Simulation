@@ -16,12 +16,12 @@ function v = project_version()
 %    v = project_version()
 %
 %  Output:
-%    v - char row vector, e.g. '10.3.2'
+%    v - char row vector, e.g. '10.4.0'
 %
 %  Author:  Lucien (lucien-6@qq.com)
 %  Created: 2026-07-03
-%  Updated: 2026-12-09
+%  Updated: 2026-12-25
 
-v = '10.3.2';
+v = '10.4.0';
 
 end

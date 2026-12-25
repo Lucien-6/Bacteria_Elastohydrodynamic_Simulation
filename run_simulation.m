@@ -30,13 +30,16 @@ function [results, params, output_dir] = run_simulation(cfg_or_path)
 %                      run_simulation:SilentPreviewDeadlock.
 %                    cfg.jacobian_reuse - runtime-only logical (default true).
 %                      With Brownian motion enabled, ode15s re-uses the last
-%                      exact finite-difference Jacobian across the dt_B
-%                      restarts (LaggedJacobian.m; v8.5.1).  Only the Newton
-%                      iteration matrix is affected, not the discrete
-%                      equations or the error control.  false reproduces
-%                      v8.5.0 bit-for-bit.  Ignored for deterministic runs.
+%                      Jacobian across the dt_B restarts (LaggedJacobian.m).
+%                      Ordinary refreshes use ode_coupled_jacobian.  A dense
+%                      finite-difference Jacobian is built only when ode15s
+%                      requests a second fresh Jacobian at the same time.
+%                      Only the Newton iteration matrix is affected, not the
+%                      discrete equations or the error control.  false
+%                      reproduces v8.5.0 bit-for-bit.  Ignored for
+%                      deterministic runs.
 %                    cfg.jacobian_max_age - runtime-only positive number of
-%                      Brownian nodes (default 50); a fresh exact Jacobian is
+%                      Brownian nodes (default 50); a fresh Jacobian is
 %                      computed when the cached one is this many nodes old.
 %                    cfg.hydro_radius_factor - positive number (default sqrt(2);
 %                      also JSON material.hydro_radius_factor).  Pilus
@@ -148,8 +151,9 @@ function [results, params, output_dir] = run_simulation(cfg_or_path)
 %  Updated: 2026-11-24 — v10.2.1: omit non-serialisable body_precomp when saving .mat.
 %  Updated: 2026-12-07 — v10.3.1: free-torsion motor-axis projection, coaxial segment integrals, and Tier-2 held-load compensation.
 %  Updated: 2026-12-09 — v10.3.2: Tier-2 held-load compensation aligned with adiabatic Eq. (S7); version banner sync.
+%  Updated: 2026-12-25 — v10.4.0: lagged Jacobian refresh & InitialStep carry-over, summary-figure export guard, and version banner sync.
 %
-%  Log banner version: 10.3.2 (2026-12-09) - emitted via project_version(); keep README / CHANGELOG in sync
+%  Log banner version: 10.4.0 (2026-12-25) - emitted via project_version(); keep README / CHANGELOG in sync
 %
 %  Path policy: defensive addpath calls here allow run_simulation(cfg) without
 %  main_coupled_simulation.m.  Standalone drivers in batch_sweep/ and
@@ -158,6 +162,11 @@ function [results, params, output_dir] = run_simulation(cfg_or_path)
 proj_root = fileparts(mfilename('fullpath'));
 addpath(proj_root);
 addpath(genpath(fullfile(proj_root, 'src')));
+s2_toolbox_dir = fullfile(proj_root, 'MATLAB Add-On', ...
+    'Suite of functions to perform uniform sampling of a sphere');
+if isfolder(s2_toolbox_dir)
+    addpath(s2_toolbox_dir);
+end
 
 %% ---- Input parsing ----
 if ischar(cfg_or_path) || isstring(cfg_or_path)
@@ -207,6 +216,7 @@ seg_per_um             = cfg.seg_per_um;
 E                      = cfg.E;
 r_pili                 = cfg.r_pili;
 hydro_radius_factor    = get_cfg_field(cfg, 'hydro_radius_factor', sqrt(2));
+root_gap_factor        = get_cfg_field(cfg, 'root_gap_factor', 0.5);
 sigma_p                = cfg.sigma_p;
 mu                     = cfg.mu;
 rho_bac                = cfg.rho_bac;
@@ -523,6 +533,8 @@ logf('[PARAMS] Material: E = %.2e Pa, r_pili = %.1f nm, sigma = %.1f\n', ...
     E, r_pili*1e9, sigma_p);
 logf('[PARAMS] Pilus hydrodynamic radius: eps_pili = %.4f * r_pili = %.2f nm\n', ...
     hydro_radius_factor, hydro_radius_factor*r_pili*1e9);
+logf('[PARAMS] Root gap factor: %.4g  (gap = factor * (eps_body + eps_pili))\n', ...
+    root_gap_factor);
 logf('[PARAMS] Fluid: mu = %.2e Pa*s, rho_bac = %.1f kg/m^3, rho_fluid = %.3f kg/m^3\n', ...
     mu, rho_bac, rho_fluid);
 logf('[PARAMS] Simulation: T_obs = %.1f s, dt = %.2e s, NT = %d, AbsTol = %.0e, RelTol = %.0e\n', ...
@@ -608,6 +620,7 @@ params = init_coupled_params( ...
     'motor_torque',        motor_torque_cfg, ...
     'background_flow',     background_flow_cfg, ...
     'eps_body',            eps_body_cfg, ...
+    'root_gap_factor',     root_gap_factor, ...
     'logf',                logf, ...
     'logf_file',           logf_file);
 
@@ -787,8 +800,6 @@ if params.M_pili > 0
         logf('[INIT]          eps_pili = %.4f L0 (%.1f nm = %.4f r_pili), ds/eps = %.1f\n', ...
             params.epsilon, eps_nm, params.hydro_radius_factor, ds_nm / eps_nm);
     end
-    dis_dim_nm = params.dim.dis * 1e9;
-    logf('[INIT]   Gap : dis = 1.1*(eps_body + r_pili/L0) = %.1f nm\n', dis_dim_nm);
     logf('[INIT]   Note: eps_ij = eps_j (determined by force point j)\n');
     logf('[INIT]     Body force -> any point: eps = %.1f nm\n', ...
         params.eps_body * L_0_dim * 1e9);
@@ -1132,6 +1143,8 @@ basis_changes    = 0;
 segment_count    = 0;
 seg_walltimes    = [];          % Wall time per segment [s]
 seg_dtstar       = [];          % Dimensionless time advanced per segment
+seg_ode_steps    = [];          % numel(sol.x) per segment (same count the log calls "steps")
+seg_t_end_s      = [];          % Physical time at the end of each segment [s]
 termination_reason = 'completed';
 timed_out          = false;
 
@@ -1241,6 +1254,7 @@ params.brown_pili_tau      = [];
 brown_mode_force_active    = zeros(n_brown_modes, 1);
 brown_pili_force_active    = zeros(n_brown_pili_rows, 1);
 brown_pili_tau_active      = zeros(n_brown_pili_tau_rows, 1);
+brown_last_h               = NaN;
 
 while T_achieved < T_obs_dimless
     Z = last_Z;
@@ -1250,6 +1264,7 @@ while T_achieved < T_obs_dimless
     % Adaptive basis check for all pili
     [Z, params, rotated_flags] = adaptive_basis_check(Z, params);
     if any(rotated_flags)
+        brown_last_h = NaN;
         if jac_reuse_enabled
             jac_cache.invalidate();   % Euler angles re-parameterised
         end
@@ -1339,6 +1354,13 @@ while T_achieved < T_obs_dimless
                      'AbsTol',     AbsTol, ...
                      'RelTol',     RelTol, ...
                      'Vectorized', 'off');
+    if params.brown_enabled && isfinite(brown_last_h) && brown_last_h > 0
+        seg_span = T_seg_target - T_achieved;
+        if seg_span > 0
+            ode_ops = odeset(ode_ops, 'InitialStep', ...
+                min(max(brown_last_h, 1e-6 * seg_span), 0.25 * seg_span));
+        end
+    end
 
     dZ_func = @(t_ode, Z_ode) ode_coupled_rhs(t_ode, Z_ode, params);
 
@@ -1353,6 +1375,7 @@ while T_achieved < T_obs_dimless
         jac_fresh_before = 0;
     end
 
+    did_fallback = false;
     t_target_tol = 1e-12 * max(1, abs(T_seg_target));
     if jac_reuse_enabled
         % Lagged Jacobian.  Jacobian/solver errors, or a premature stop that is
@@ -1380,6 +1403,8 @@ while T_achieved < T_obs_dimless
                 ME_jac.message);
         end
         if jac_fallback
+            did_fallback = true;
+            brown_last_h = NaN;
             jac_cache.noteFallback();
             logf('[JAC] Segment %d re-run with default finite-difference Jacobian.\n', ...
                 segment_count);
@@ -1387,7 +1412,7 @@ while T_achieved < T_obs_dimless
             eventFunc    = @(t_ev, Z_ev) singularity_event(t_ev, Z_ev, params, tstart_ode, tlim);
             progressFunc = @(t_p, y_p, fl_p, varargin) ...
                 ode_progress_output(t_p, y_p, fl_p, tstart_ode, tlim, silent, prog_ctx);
-            ode_ops      = odeset(ode_ops, 'OutputFcn', progressFunc, 'Events', eventFunc);
+            ode_ops      = odeset(ode_ops, 'OutputFcn', progressFunc, 'Events', eventFunc, 'InitialStep', []);
             sol = ode15s(dZ_func, [T_achieved, T_seg_target], Z, ode_ops);
         end
     elseif use_frozen_jac
@@ -1409,13 +1434,15 @@ while T_achieved < T_obs_dimless
                 ME_jac.message);
         end
         if jac_fallback
+            did_fallback = true;
+            brown_last_h = NaN;
             logf('[JAC] Segment %d re-run with default finite-difference Jacobian.\n', ...
                 segment_count);
             tstart_ode   = tic;
             eventFunc    = @(t_ev, Z_ev) singularity_event(t_ev, Z_ev, params, tstart_ode, tlim);
             progressFunc = @(t_p, y_p, fl_p, varargin) ...
                 ode_progress_output(t_p, y_p, fl_p, tstart_ode, tlim, silent, prog_ctx);
-            ode_ops      = odeset(ode_ops, 'OutputFcn', progressFunc, 'Events', eventFunc);
+            ode_ops      = odeset(ode_ops, 'OutputFcn', progressFunc, 'Events', eventFunc, 'InitialStep', []);
             sol = ode15s(dZ_func, [T_achieved, T_seg_target], Z, ode_ops);
         end
     else
@@ -1460,10 +1487,17 @@ while T_achieved < T_obs_dimless
     % Record segment timing for adaptive / two-component ETA estimation
     seg_walltimes(end+1) = seg_wall;            %#ok<AGROW>
     seg_dtstar(end+1)    = T_achieved - T_prev; %#ok<AGROW>
+    seg_ode_steps(end+1) = numel(sol.x);        %#ok<AGROW>
+    seg_t_end_s(end+1)   = T_achieved * params.scales.T_0; %#ok<AGROW>
     is_jac_refresh = jac_reuse_enabled && (jac_cache.n_fresh > jac_fresh_before);
     ode_eta.update(T_achieved, toc(tic_total));
     if ~timeout_this_segment
         ode_eta.recordSegment(seg_wall, is_jac_refresh);
+    end
+    if params.brown_enabled && ~timeout_this_segment && ~did_fallback && numel(sol.x) >= 2
+        brown_last_h = median(diff(sol.x));
+    else
+        brown_last_h = NaN;
     end
 
     % Renormalise quaternion
@@ -1691,6 +1725,9 @@ results.termination_reason = termination_reason;
 results.target_time_s      = T_obs;
 results.achieved_time_s    = T_achieved * params.scales.T_0;
 results.segment_count      = segment_count;
+results.segment_wall_s     = seg_walltimes(:).';
+results.segment_ode_steps  = seg_ode_steps(:).';
+results.segment_t_end_s    = seg_t_end_s(:).';
 results.brownian_step_sizes_s = brown_step_sizes_s;
 results.diagnostics = numerical_diagnostics_state('snapshot');
 if jac_reuse_enabled
@@ -1905,6 +1942,9 @@ logf('[SAVE] CSV exported: %s (%.1f KB)\n', csv_file, csv_info.bytes/1e3);
 %  Units: micrometres [um].
 %  =====================================================================
 
+% Summary figures are diagnostic.  A graphics export failure must not
+% discard a run whose trajectory has already been saved.
+try
 logf('[PLOT] Building body surface mesh for visualisation...\n');
 
 if strcmp(params.geometry_mode, 'parametric') && strcmp(params.body_type, 'capsule')
@@ -2212,6 +2252,13 @@ close(fig_summary);
 logf('[PLOT] Summary figure saved: %s  |  %s\n', png_file, pdf_file);
 if isfile(html_file)
     logf('[PLOT] Interactive HTML: %s\n', html_file);
+end
+catch ME_plot
+    logf('[PLOT] Summary figure skipped: %s\n', ME_plot.message);
+    try
+        if exist('fig_summary', 'var') && isgraphics(fig_summary), close(fig_summary); end
+    catch
+    end
 end
 
 %% =====================================================================

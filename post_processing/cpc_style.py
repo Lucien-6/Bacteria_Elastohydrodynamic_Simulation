@@ -98,7 +98,7 @@ def apply_cpc_style() -> None:
         "axes.spines.right": True,
         "axes.grid": False,
         "axes.axisbelow": True,
-        "axes.unicode_minus": False,
+        "axes.unicode_minus": True,
         "pdf.fonttype": 42,
         "ps.fonttype": 42,
         "svg.fonttype": "none",

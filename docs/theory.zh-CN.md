@@ -4,8 +4,8 @@
 [返回中文 README](../README.zh-CN.md)
 
 > **作者:** 陆尚平 (Lucien, [lucien-6@qq.com](mailto:lucien-6@qq.com))  
-> **更新日期:** 2026-12-09  
-> **版本:** 10.3.2
+> **更新日期:** 2026-12-25  
+> **版本:** 10.4.0
 
 本文档说明物理模型和数值方法。实际运行步骤见 [`../USER_GUIDE.md`](../USER_GUIDE.md)，版本历史见 [`../CHANGELOG.md`](../CHANGELOG.md)。
 
@@ -63,13 +63,11 @@ F_{\mathrm{sink}} = (\rho_{\mathrm{bac}} - \rho_{\mathrm{fluid}})\, V_{\mathrm{b
 
 其中 $V_{\mathrm{body}}$ 在参数化模式下为胶囊体积，在自定义模式下为 alpha-shape 体积。重力通过 ODE 右端 $\mathbf{R}_{1:3} = -E_g\,\hat{\mathbf{g}}$ 进入，$\hat{\mathbf{g}} = [0,0,-1]^\mathsf{T}$。
 
-根部与胞体间隙（有量纲）为
-
-```math
-\mathrm{dis} = 1.1\,(\varepsilon_{\mathrm{body}}L_0 + r_{\mathrm{pili}}),
-```
-
-传入 `pili_building` / `custom_pili_building`，避免纤毛根部正则化核重叠。式中用的是 §5.1 的胞体正则化长度和纤毛的物理半径，因此间隙与 `hydro_radius_factor`（§5.2）无关。
+纤毛根部沿附着点外法向离开胞体表面，间隙为
+\[
+d = f_{\mathrm{gap}}\,(\varepsilon_{\mathrm{body}}+\varepsilon_{\mathrm{pili}}),
+\]
+其中 \(\varepsilon_{\mathrm{pili}}\) 是菌毛水动力正则化长度，默认系数 \(f_{\mathrm{gap}}=0.5\)。该系数由用户参数 `root_gap_factor` 设置。这段间隙使根部节点不与胞体求积点重合。加密 \(N_{\mathrm{body}}\) 会改变 \(\varepsilon_{\mathrm{body}}\)，因而也会改变间隙。
 
 其他物理输入使用同一套尺度：
 
@@ -157,7 +155,7 @@ F_{\mathrm{sink}} = (\rho_{\mathrm{bac}} - \rho_{\mathrm{fluid}})\, V_{\mathrm{b
 \qquad \beta = \sqrt{2}\ \text{（默认）}.
 ```
 
-与胞体 RSM 正则化不同，该长度不是应趋近于零的纯数值参数，它决定纤毛的水动力半径。中心线上的正则化奇点线不是无滑移圆柱，其平动与轴向转动的等效半径并不相同，因此 8.5.1 及以前使用的 $\beta=1$ 并没有经过标定。弯曲刚度始终使用物理半径 $r_{\mathrm{pili}}$，根部间隙 `dis` 也由它计算。对 Cortez (2018) 7/2 blob，在直丝中点处的检验结果（$r_{\mathrm{pili}}/L_{\mathrm{pili}}=3\times10^{-3}$，100 段）：
+与胞体 RSM 正则化不同，该长度不是应趋近于零的纯数值参数，它决定纤毛的水动力半径。中心线上的正则化奇点线不是无滑移圆柱，其平动与轴向转动的等效半径并不相同，因此 8.5.1 及以前使用的 $\beta=1$ 并没有经过标定。弯曲刚度始终使用物理半径 $r_{\mathrm{pili}}$。对 Cortez (2018) 7/2 blob，在直丝中点处的检验结果（$r_{\mathrm{pili}}/L_{\mathrm{pili}}=3\times10^{-3}$，100 段）：
 
 - **轴向扭转。** 正则化 rotlet 线段的单位长度阻力为 $\xi_t=2\pi\mu\varepsilon^2$（数值核对，比值 $1.0000$），而无滑移圆柱为 $4\pi\mu r^2$（Walker 等 2020 式 24；Maxian 等 2022 §II A 3）。两者在 $\varepsilon=\sqrt2\,r$ 时一致；$\beta=1$ 时扭转阻力只有圆柱值的一半。
 - **平动。** Rotne–Prager–Yamakawa 线的正则化半径 $\hat a=r\,e^{3/2}/4\approx1.12\,r$ 与半径 $r$ 的圆柱的细长体理论一致（Maxian 等 2021–2023）。对本 blob，取 $\varepsilon=\sqrt{e}\,r\approx1.649\,r$ 时垂直与平行平动迁移率都与之相同（解析与数值）。$\beta=\sqrt2$ 时丝中点的迁移率比该参考高 $2.4\,\%$（垂直）和 $2.9\,\%$（平行），$\beta=1$ 时分别高 $7.9\,\%$ 和 $9.4\,\%$。
@@ -280,7 +278,7 @@ c_a[\mathbf{x}_0]_{\times}
 
 该重构将每步稠密 LU 分解复杂度从 \(O((3N_{\mathrm{body}} + 3N_{\mathrm{pili}})^3)\) 降至 \(O((3N_{\mathrm{pili}})^3)\)，且与稠密路径严格代数等价（在条件数对应的机器精度内一致，见 `validation/cpc_performance_benchmark.m`）。无纤毛算例（\(M=0\)）则直接旋转预计算的 \(6\times 6\) 阻力矩阵（\(N_{\mathrm{body}}=306\) 时提速约 160×）。
 
-对于刚性 `ode15s` 牛顿迭代，主导的 \(O(N_k^4)\) 刚性来自局部 Kirchhoff 弹性恢复力矩 \(\partial \mathbf{R}/\partial \mathbf{Z}\)，而水动力阻力算子 \(\mathrm{lin\_sys}(\mathbf{Z})\) 仅以 \(O(1)\) 平滑变化。因此 `ode_coupled_jacobian` 仅组装并 LU 分解一次 \(\mathrm{lin\_sys}(\mathbf{Z})\)，对局部模板采用步长 3 图着色（3-colour）求 \(\partial \mathbf{R}/\partial(\theta,\phi,\psi)\)（遇非局部行波主动弯矩 `traveling_wave` 时自动退化为逐列精确求导，同时逐列处理根段并包含精确线性化马达扭矩–转速反馈），通过单次多右端回代得到雅可比矩阵，相对完整有限差分雅可比实现 186×–618× 加速，且不改变 ODE 右端函数和误差控制；如牛顿迭代失败则自动回退有限差分雅可比。布朗分段重启期间，`LaggedJacobian` 在 `jacobian_max_age` 步内复用缓存雅可比，并按需或在换基后通过 `ode_coupled_jacobian` 刷新。
+对于刚性 `ode15s` 牛顿迭代，主导的 \(O(N_k^4)\) 刚性来自局部 Kirchhoff 弹性恢复力矩 \(\partial \mathbf{R}/\partial \mathbf{Z}\)，而水动力阻力算子 \(\mathrm{lin\_sys}(\mathbf{Z})\) 仅以 \(O(1)\) 平滑变化。因此 `ode_coupled_jacobian` 仅组装并 LU 分解一次 \(\mathrm{lin\_sys}(\mathbf{Z})\)，对局部模板采用步长 3 图着色（3-colour）求 \(\partial \mathbf{R}/\partial(\theta,\phi,\psi)\)（遇非局部行波主动弯矩 `traveling_wave` 时自动退化为逐列精确求导，同时逐列处理根段并包含精确线性化马达扭矩–转速反馈），通过单次多右端回代得到雅可比矩阵，相对完整有限差分雅可比实现 186×–618× 加速，且不改变 ODE 右端函数和误差控制。该导数包含冻结 \(A,Q\) 下的热载荷或背景流力臂。布朗分段重启期间，`LaggedJacobian` 在 `jacobian_max_age` 步内复用这份快速雅可比；新时刻上的再次请求会刷新它，同一时刻的第二次新鲜请求或整段失败才使用有限差分。
 
 ## 7. 弹性杆力矩
 
@@ -499,7 +497,7 @@ k_B T\,\nabla\!\cdot\!\mathbf{M}\,\Delta t_B
 
 ### 10.3 Brownian ODE 重启中的滞后 Jacobian（v8.5.1）
 
-本小节只涉及时间积分器，§10.1–10.2 的模型不变。每个 Brownian 区间都会重启 `ode15s`。对隐式 BDF/NDF 步 \(\mathbf{y}_{n+1}-\gamma h\,\mathbf{f}(\mathbf{y}_{n+1})=\boldsymbol{\psi}\)，求解器用修正牛顿迭代，迭代矩阵为 \(\mathbf{W}=\mathbf{I}-\gamma h\,\tilde{\mathbf{J}}\)，其中 \(\tilde{\mathbf{J}}\) 是 \(\partial\mathbf{f}/\partial\mathbf{y}\) 的任意近似。迭代收敛当且仅当 \(\rho\big(\mathbf{I}-\mathbf{W}^{-1}\mathbf{W}_\text{true}\big)<1\)；收敛后无论 \(\tilde{\mathbf{J}}\) 取何值，求解的都是同一个隐式方程，局部误差估计与步长/阶数选择均基于收敛后的解。因此陈旧的 \(\tilde{\mathbf{J}}\) 只改变收敛速度，不改变离散格式。每次重启重新做稠密有限差分 Jacobian 需要 \(n_\text{ode}\) 次右端项计算，是 Brownian 节点耗时的主要部分（4 菌毛约 70–85%），因此复用上一次的精确 Jacobian（`LaggedJacobian.m`）：当 `ode15s` 在同一次调用中第二次索要 \(\mathbf{J}\)（牛顿失败）、Euler 基旋转之后、以及缓存达到 `cfg.jacobian_max_age` 个节点时刷新。在 4 菌毛验证算例（N_body = 200，5 段/µm，刚性 \(|\lambda|_\max\approx9\times10^{7}\)，单位 \(T_0^{-1}\)）中，实际步长（\(h\le1.7\times10^{-3}\)）下，缓存至多 64 个节点的 Jacobian 对应的收缩矩阵谱半径 \(\le0.17\)；同种子轨迹与新鲜 Jacobian 的解相差约 \(10^{-5}\) 相对量。`cfg.jacobian_reuse=false` 与 8.5.0 逐位一致。
+本小节只涉及时间积分器，§10.1–10.2 的模型不变。每个 Brownian 区间都会重启 `ode15s`。对隐式 BDF/NDF 步 \(\mathbf{y}_{n+1}-\gamma h\,\mathbf{f}(\mathbf{y}_{n+1})=\boldsymbol{\psi}\)，求解器用修正牛顿迭代，迭代矩阵为 \(\mathbf{W}=\mathbf{I}-\gamma h\,\tilde{\mathbf{J}}\)，其中 \(\tilde{\mathbf{J}}\) 是 \(\partial\mathbf{f}/\partial\mathbf{y}\) 的任意近似。迭代收敛当且仅当 \(\rho\big(\mathbf{I}-\mathbf{W}^{-1}\mathbf{W}_\text{true}\big)<1\)；收敛后无论 \(\tilde{\mathbf{J}}\) 取何值，求解的都是同一个隐式方程，局部误差估计与步长/阶数选择均基于收敛后的解。因此陈旧的 \(\tilde{\mathbf{J}}\) 只改变收敛速度，不改变离散格式。每次重启重新做稠密有限差分 Jacobian 需要 \(n_\text{ode}\) 次右端项计算，是 Brownian 节点耗时的主要部分（4 菌毛约 70–85%），因此复用上一次的雅可比（`LaggedJacobian.m`）。新时刻上的再次请求、Euler 基旋转，以及缓存达到 `cfg.jacobian_max_age` 个节点时，都通过 `ode_coupled_jacobian` 刷新。只有 `ode15s` 在同一时刻第二次索要新鲜雅可比时才做全量有限差分；整段报错或提前停止时，`run_simulation` 再用默认雅可比重算该段。四菌毛 Tier-2 算例（种子 20261112，10 s，\(\Delta t_B=2\,\mathrm{ms}\)，8 条 BLAS 线程，2026-12-18）在此规则下没有调用任何全量有限差分雅可比，积分用时 2 小时 56 分，对照 2026-12-09 日志中的 3 小时 23 分和 19.7 秒的单段峰值；这次最长一段为 4.0 秒，10 秒末同种子状态差小于 \(3\times10^{-4}\)。在 4 菌毛验证算例（N_body = 200，5 段/µm，刚性 \(|\lambda|_\max\approx9\times10^{7}\)，单位 \(T_0^{-1}\)）中，实际步长（\(h\le1.7\times10^{-3}\)）下，缓存至多 64 个节点的 Jacobian 对应的收缩矩阵谱半径 \(\le0.17\)；同种子轨迹与新鲜 Jacobian 的解相差约 \(10^{-5}\) 相对量。`cfg.jacobian_reuse=false` 与 8.5.0 逐位一致。
 
 ### 10.4 纤毛的热涨落（v9.0.0）
 

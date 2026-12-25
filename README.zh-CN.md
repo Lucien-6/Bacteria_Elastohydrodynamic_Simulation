@@ -6,8 +6,8 @@
 > **作者:** 陆尚平 (Lucien, [lucien-6@qq.com](mailto:lucien-6@qq.com)), 赵坤 ([kzhao@uestc.edu.cn](mailto:kzhao@uestc.edu.cn))  
 > **仓库:** [GitHub](https://github.com/Lucien-6/Bacteria_Elastohydrodynamic_Simulation)  
 > **创建日期:** 2026-02-06  
-> **更新日期:** 2026-12-09  
-> **版本:** 10.3.2  
+> **更新日期:** 2026-12-25  
+> **版本:** 10.4.0  
 > **运行环境:** 纯基础 MATLAB R2022a+（核心仿真无需 Statistics Toolbox、MEX 或 Python；可选论文重绘脚本位于 `post_processing/`）。
 
 本项目用于模拟刚性细胞胞体与一根或多根柔性纤毛 / 鞭毛在低雷诺数 Stokes 流中的动力学：重力沉降、马达力矩或主动力矩驱动的游动、背景流中的运动，以及布朗运动。胞体通过表面正则化 Stokeslet 点云表示；每根纤毛作为不可伸长 Kirchhoff 弹性杆，并通过正则化 Stokeslet 线段法与流体耦合。
@@ -21,8 +21,8 @@
 - 可选 body-only 胞体布朗运动：胞体 6 自由度协方差来自完整胞体-纤毛耦合有效迁移率，并采用无量纲 SPD 修复及独立可复现随机流；每个区间的增量以恒定广义热力经耦合 ODE 实现（隐式 Ito 漂移、无根部折点）。未开启下一项时，纤毛内部弹性模态本身不接受热噪声。
 - 可选纤毛热涨落（9.0.0+，10.0.0 全面加固，`brownian.pili_thermal`）：纤毛慢弯曲模态与胞体按联合迁移率共同抽取热力，并以受约束探测的中心线力密度及平衡轴向标量力矩密度（`brown_pili_tau`）精确实现，使热模态达到能量均分且扭转泄露可忽略。支持按时间尺度门槛筛选（`brownian.pili_tau_cut_s`）、近简并偏振对保护（`brownian.pili_protect_pairs`）及独立分纤毛随机流（`brownian.pili_rng_seeds`）。扭转和更高阶弯曲模态仍为确定性。适用于被动、本征为直线、根部固支的纤毛。见 [`docs/theory.zh-CN.md`](docs/theory.zh-CN.md) §10.4。
 - 胞体框架 Block Schur 互补水动力预计算（`build_body_precomp`、`build_pili_mobility_blocks`）与快速冻结水动力三色雅可比（`ode_coupled_jacobian`，协同 `LaggedJacobian`），显著加速多纤毛与布朗仿真（10.0.0）。
-- 自动化审稿验证套件（[`validation/run_cpc_tests.m`](validation/run_cpc_tests.m)、[`validation/PROGRAM_SUMMARY.md`](validation/PROGRAM_SUMMARY.md)）、细长体/悬臂梁/弹性线/whirling 文献基准、参考核（[`validation/reference/`](validation/reference/)）及算子/并行/GPU 扩展基准（[`validation/cpc_performance_benchmark.m`](validation/cpc_performance_benchmark.m)、[`validation/cpc_parallel_and_flowfield_benchmark.m`](validation/cpc_parallel_and_flowfield_benchmark.m)）。
-- 一条命令复现 CPC 论文全部图、表与视频（[`reproduce_paper.m`](reproduce_paper.m)，论文算例套件位于 [`validation/paper/`](validation/paper/)，10.3.2）。
+- 自动化审稿验证套件（[`validation/run_cpc_tests.m`](validation/run_cpc_tests.m)、[`validation/PROGRAM_SUMMARY.md`](validation/PROGRAM_SUMMARY.md)）、细长体/悬臂梁/弹性线/whirling/耦合自由游动与根部间隙文献基准、参考核（[`validation/reference/`](validation/reference/)）及算子/并行/GPU 扩展基准（[`validation/cpc_performance_benchmark.m`](validation/cpc_performance_benchmark.m)、[`validation/cpc_parallel_and_flowfield_benchmark.m`](validation/cpc_parallel_and_flowfield_benchmark.m)）。
+- 一条命令复现 CPC 论文全部图、表与视频（[`reproduce_paper.m`](reproduce_paper.m)，论文算例套件位于 [`validation/paper/`](validation/paper/)，10.4.0）。
 - 可选背景流：关闭、均匀流或有限厚度剪切流。
 - 支持自由扭转根部边界条件和恒定马达力矩，用于马达驱动鞭毛。
 - 双鞭毛莱茵衣藻三维游动：在实测双波数 1ω+2ω 平面驱动基础上叠加 17° 手性拍平面倾角与零寄生扭矩近端 1ω+2ω 面外弯矩，复现 1–2 Hz 自旋与左手超螺旋轨迹。详见 [`chlamydomonas/README.zh-CN.md`](chlamydomonas/README.zh-CN.md) 与 [`chlamydomonas/cases/run_3d_helix_2s.m`](chlamydomonas/cases/run_3d_helix_2s.m)。
@@ -74,8 +74,8 @@
 
 ```matlab
 addpath('validation');
-run_cpc_tests('SkipExternal', true)      % 21 项内置物理与数值核验（~54 s）
-run_cpc_tests                            % 21 项内置 + 4 项外部文献基准（~7 min）
+run_cpc_tests('SkipExternal', true)      % 22 项内置物理与数值核验；若 output 中有 10 秒对照，再增加轨迹行
+run_cpc_tests                            % 22 项内置 + 4 项外部文献基准（~7 min）
 cpc_performance_benchmark                % Block Schur 与三色雅可比加速基准（~8 min）
 cpc_parallel_and_flowfield_benchmark     % parfor 强扩展与 GPU 流场加速基准
 ```
@@ -151,7 +151,7 @@ cfg.auto_confirm = true;
 | --- | --- |
 | [`main_coupled_simulation.m`](main_coupled_simulation.m) | 主脚本与内联配置入口。 |
 | [`run_simulation.m`](run_simulation.m) | 仿真引擎、积分循环、导出和日志。 |
-| [`reproduce_paper.m`](reproduce_paper.m) | 复现 CPC 论文全部图、表与视频的总入口（10.3.2）。 |
+| [`reproduce_paper.m`](reproduce_paper.m) | 复现 CPC 论文全部图、表与视频的总入口（10.4.0）。 |
 | [`src/config/load_sim_config.m`](src/config/load_sim_config.m) | JSON 配置读取。 |
 | [`src/config/save_sim_config.m`](src/config/save_sim_config.m) | JSON 配置快照写出。 |
 | [`src/config/validate_simulation_params.m`](src/config/validate_simulation_params.m) | 运行前参数校验。 |

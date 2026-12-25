@@ -3,8 +3,8 @@
 [English](USER_GUIDE.md) | 中文
 
 > **作者:** 陆尚平 (Lucien, [lucien-6@qq.com](mailto:lucien-6@qq.com))  
-> **版本:** 10.3.2
-> **更新日期:** 2026-12-09
+> **版本:** 10.4.0
+> **更新日期:** 2026-12-25
 
 本文档面向实际使用：如何运行仿真、如何选择配置方式、输出文件在哪里、以及如何做批量后处理。模型公式与数值方法见 [`docs/theory.zh-CN.md`](docs/theory.zh-CN.md)，版本历史见 [`CHANGELOG.md`](CHANGELOG.md)。
 
@@ -93,6 +93,8 @@ main_coupled_simulation
 - `material`、`fluid`、`simulation`、`brownian`、`output`、`flowfield`、`background_flow`
 
 `material` 段还接受可选键 `hydro_radius_factor`（默认 `sqrt(2)`，对应 `cfg.hydro_radius_factor`）：菌毛水动力正则化长度为 `eps_pili = hydro_radius_factor * r_pili`，而弯曲刚度始终使用物理半径 `r_pili`。`sqrt(2)` 使扭转阻力与无滑移圆柱精确一致、平动迁移率偏差约 3% 以内；`sqrt(e)` 使平动精确；`1` 复现 8.5.1 及以前的版本。超出 [1, 3] 的值会触发校验警告。
+
+根部与胞体表面的间隙为 `root_gap_factor * (eps_body + eps_pili)`。参数化 JSON 写在 `body.root_gap_factor`，自定义 JSON 写在 `custom_geometry.root_gap_factor`，也可直接设 `cfg.root_gap_factor`。默认值为 `0.5`，且必须是有限的非负数。
 
 ### 配置枚举（与代码一致）
 
@@ -266,7 +268,7 @@ SPD 修复和 Cholesky 分解在无量纲广义坐标中完成，再转换到 SI
 - **输出。** `results.pili_modes` 包含模态幅值 `a`（`energy_kT = a.^2 / (2 kT)`，平衡均值 1/2）、总弯曲能与总扭转能（`elastic_energy_kT`）、各模态松弛时间、阶数、`dom_pilus`、`pilus_order`、`selection_mode`、`pilus_share`，以及运行期最大残差诊断（`max_pattern_resid`、`max_hold_pattern_resid`、`max_twist_row_resid`、`max_hold_force`）。`results.flow_state.brown_mode_force`、`brown_pili_force` 与 `brown_pili_tau` 保存每个输出时刻的模态力、中心线力密度及平衡轴向力矩密度，用于精确重绘流场。
 - **适用范围。** 本方案针对本征为直线、根部固支、无主动驱动的纤毛，并只在这类纤毛上验证过，且无重力、无背景流。`root_coupling = free_torsion`（可转动的鞭毛，无论有无马达）会直接报错；这类细胞请用 body-only 方案。本征曲率覆盖和主动力矩可以运行，但会给出警告：热模态取自被动的初始状态；中心线上的力只对本征为直线的纤毛才不引起扭转；这些情形下的能量均分没有验证过。使用前请检查 `elastic_energy_kT(2, :)`（扭转能）。抽取噪声时，比热模态更快的模态按已松弛处理，所以约 2 ms（3 µm 纤毛三阶弯曲的松弛时间）以内的胞体扩散不被解析。从时间间隔 `dt_B` 起，胞体扩散与线性理论一致；长时间下等于形状冻结的细胞的值（数值见 `docs/theory.zh-CN.md` §10.4）。把 `pili_mode_orders` 提到 3 需要约 0.0005 s 的 `dt_B`。
 
-**滞后 Jacobian（v8.5.1）。** Brownian 运行在每个 `dt_B` 节点重启 `ode15s`，而每次重启过去都要做一次稠密有限差分 Jacobian（额外 `n_ode` 次右端项计算，占 4 菌毛算例耗时的 70–85%）。自 v8.5.1 起复用上一次的精确 Jacobian（[`src/core/LaggedJacobian.m`](src/core/LaggedJacobian.m)）：它只进入隐式步的牛顿迭代矩阵，因此解与此前结果的差异保持在积分容差以内，而每个 Brownian 节点的耗时降低约 2–3.7 倍（1 根菌毛约 1.4 倍）。当 `ode15s` 在同一次调用中再次索要 Jacobian（牛顿失败）、发生 Euler 基旋转，或缓存已达 50 个节点时，会重新计算精确 Jacobian；若某个滞后段报错或异常提前停止，则以默认 Jacobian 重算该段。`simulation.log` 的 `[JAC]` 行和 `results.jacobian_reuse` 给出计数（`n_fresh`、`n_lagged`、`n_on_demand`、`n_invalidated`、`n_fallback`）。仅运行时选项（不写入 JSON）：`cfg.jacobian_reuse`（默认 `true`；`false` 与 v8.5.0 逐位一致）和 `cfg.jacobian_max_age`（默认 50 个节点）。确定性算例不受影响。
+**滞后 Jacobian（v8.5.1，刷新规则于 2026-12-18 收紧）。** Brownian 运行在每个 `dt_B` 节点重启 `ode15s`，而每次重启过去都要做一次稠密有限差分 Jacobian（额外 `n_ode` 次右端项计算，占 4 菌毛算例耗时的 70–85%）。自 v8.5.1 起复用上一次的 Jacobian（[`src/core/LaggedJacobian.m`](src/core/LaggedJacobian.m)）：它只进入隐式步的牛顿迭代矩阵，因此解与新鲜 Jacobian 的差别保持在积分容差以内。常规刷新走 [`ode_coupled_jacobian`](src/core/ode_coupled_jacobian.m)，并包含冻结的热载荷或背景流力臂。只有 `ode15s` 在同一时刻第二次索要新鲜 Jacobian 时，才构造稠密有限差分 Jacobian。Euler 基旋转后，以及缓存达到 50 个节点时，也会刷新。若某个滞后段报错或异常提前停止，则以默认 Jacobian 重算该段。四菌毛 Tier-2 算例（种子 20261112，10 s）因此用时 2 小时 56 分，全量有限差分为 0，最长一段 4.0 秒；2026-12-09 的同种子日志是 3 小时 23 分，最长一段 19.7 秒。`simulation.log` 的 `[JAC]` 行和 `results.jacobian_reuse` 给出计数（`n_fresh`、`n_lagged`、`n_on_demand`、`n_invalidated`、`n_fallback`、`n_fd_rhs`）。仅运行时选项（不写入 JSON）：`cfg.jacobian_reuse`（默认 `true`；`false` 与 v8.5.0 逐位一致）和 `cfg.jacobian_max_age`（默认 50 个节点）。确定性算例不受影响。
 
 启用布朗运动后，实际使用的随机种子会保存到 `config.json`、`brownian_rng_seed.txt`、`simulation.log` 和 `simulation_results.mat`。该种子只控制本次运行的独立随机流，因此几何缓存是否命中以及 MATLAB 全局随机流中的其他调用都不会改变 Brownian 轨迹。
 

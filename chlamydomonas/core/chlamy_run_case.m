@@ -75,6 +75,11 @@ if isfield(ov, 'tlim'),                cfg.tlim                = ov.tlim;       
 if isfield(ov, 'dt'),                  cfg.dt                  = ov.dt;                  end
 if isfield(ov, 'seg_per_um'),          cfg.seg_per_um          = ov.seg_per_um;          end
 if isfield(ov, 'hydro_radius_factor'), cfg.hydro_radius_factor = ov.hydro_radius_factor; end
+if isfield(ov, 'dis')
+    error('chlamy_run_case:AbsoluteRootGap', ...
+        'dis is not a user setting. Set root_gap_factor instead.');
+end
+if isfield(ov, 'root_gap_factor'), cfg.root_gap_factor = ov.root_gap_factor; end
 if isfield(ov, 'rel_tol'),             cfg.RelTol              = ov.rel_tol;             end
 if isfield(ov, 'abs_tol'),             cfg.AbsTol              = ov.abs_tol;             end
 cfg.NT = round(cfg.T_obs / cfg.dt) + 1;

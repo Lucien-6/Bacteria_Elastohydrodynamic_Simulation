@@ -110,7 +110,6 @@ switch cfg.geometry_mode
     case 'custom'
         % --- Custom geometry mode ---
         jcg = get_json(j, 'custom_geometry', struct());
-        cfg.custom_geometry = jcg;
 
         % Set parametric placeholders to NaN/empty (enforce no-mixing)
         cfg.minor_axis   = NaN;
@@ -124,6 +123,15 @@ switch cfg.geometry_mode
         % Default alpha_0 and eps_body for custom mode
         cfg.alpha_0  = get_json(jcg, 'alpha_0', 0);
         cfg.eps_body = get_json(jcg, 'eps_body', []);
+        if isfield(jcg, 'root_gap_factor')
+            cfg.root_gap_factor = jcg.root_gap_factor;
+            jcg = rmfield(jcg, 'root_gap_factor');
+        end
+        if isfield(jcg, 'dis')
+            cfg.dis = jcg.dis;
+            jcg = rmfield(jcg, 'dis');
+        end
+        cfg.custom_geometry = jcg;
 
         % Initial orientation (C2) — overrides alpha_0 when set
         cfg.initial_orientation = get_json(jcg, 'initial_orientation', []);
@@ -136,6 +144,12 @@ switch cfg.geometry_mode
         cfg.N_body     = get_json(jb, 'N_body',     300);
         cfg.alpha_0    = get_json(jb, 'alpha_0',    0);
         cfg.eps_body   = get_json(jb, 'eps_body',   []);
+        if isfield(jb, 'root_gap_factor')
+            cfg.root_gap_factor = jb.root_gap_factor;
+        end
+        if isfield(jb, 'dis')
+            cfg.dis = jb.dis;
+        end
 
         % initial_orientation is a custom-mode-only feature; leave empty
         cfg.initial_orientation = [];
